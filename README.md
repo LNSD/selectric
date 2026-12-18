@@ -1,8 +1,16 @@
-# selectric
+<div align="center">
 
-A mobile client for [Multica](https://github.com/multica-ai/multica), the AI agent work-management platform.
+<img src="docs/assets/logo-rounded.svg" alt="Multica Mobile" width="80" />
 
-Selectric (a codename) is an Expo app, written in TypeScript with React Native and expo-router. It talks to a
+# Multica Mobile
+
+**A mobile client for [Multica](https://github.com/multica-ai/multica), the AI agent work-management platform.**
+
+[Explore the docs](docs/README.md) · [Report Bug](https://github.com/LNSD/selectric/issues/new?labels=bug) · [Request Feature](https://github.com/LNSD/selectric/issues/new?labels=enhancement)
+
+</div>
+
+Selectric (the project's codename) is an Expo app, written in TypeScript with React Native and expo-router. It talks to a
 Multica server over the same HTTP API the `multica` CLI uses, through a client written with
 [Effect](https://effect.website).
 
