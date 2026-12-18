@@ -1,8 +1,9 @@
-import { renderRouter } from 'expo-router/testing-library';
+import { screen } from '@testing-library/react-native';
 import { expect, test } from 'vitest';
+import { renderApp } from './render-app';
 
 test('opening the root route displays the Selectrica home screen', async () => {
-  const app = await renderRouter('./src/app', { initialUrl: '/' });
+  const app = await renderApp({ initialUrl: '/' });
   expect(app.getPathname()).toBe('/');
-  expect(await app.findByText('selectrica')).toBeDefined();
+  expect(await screen.findByText('selectrica')).toBeOnTheScreen();
 });
