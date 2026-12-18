@@ -2,6 +2,9 @@ import { defineConfig } from 'vitest/config';
 import { reactNative } from 'vitest-native';
 import { jestCompatSetup, jestMockTransform } from 'vitest-native/jest-compat';
 
+// Seeds faker before every test, in both projects.
+const fakerSetup = './test/faker.setup.ts';
+
 export default defineConfig({
   test: {
     projects: [
@@ -9,6 +12,7 @@ export default defineConfig({
         test: {
           name: 'logic',
           include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
+          setupFiles: [fakerSetup],
         },
       },
       {
@@ -19,7 +23,7 @@ export default defineConfig({
           name: 'mobile',
           include: ['test/mobile/**/*.test.tsx'],
           environment: 'node',
-          setupFiles: [jestCompatSetup],
+          setupFiles: [jestCompatSetup, fakerSetup],
         },
       },
     ],

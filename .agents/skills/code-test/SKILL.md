@@ -36,7 +36,7 @@ renderer only: report device behavior as unverified, or verify it with `/android
 
 Before writing a test, pick every row whose **what changed** describes part of the change, and write a test of
 each kind. Load the rule for that kind through `/code-rules` before writing the test; `tests-organization`
-decides where the test lives and how a dependency is replaced.
+decides where the test lives and how a dependency is replaced, and `tests-data` how an example test builds its data.
 
 | What changed                                                         | Kind of test     | Rule                                   | Run                       |
 |----------------------------------------------------------------------|------------------|----------------------------------------|---------------------------|
