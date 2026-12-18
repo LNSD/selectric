@@ -1,12 +1,12 @@
 ---
 name: code-test
-description: Choose the kind of test a change needs before writing one, then run targeted tests with Vitest or Jest after format, type-check and lint are green. Defaults to the tests of the edited module; escalates to the whole suite only on explicit signals.
+description: Choose the kind of test a change needs before writing one, then run targeted tests with Vitest after format, type-check and lint are green. Defaults to the tests of the edited module; escalates to the whole suite only on explicit signals.
 allowed-tools: Bash(just test:*) Bash(just test-mobile:*) Bash(just mobile-loop:*)
 ---
 
 # Code Testing Skill
 
-Runs project tests with Vitest through `just test`; Effect code is tested with `@effect/vitest` (`it.effect`).
+Runs project tests with Vitest through `just test` (the `logic` project); Effect code is tested with `@effect/vitest` (`it.effect`).
 `just test` passes its arguments to `vitest run`: file paths or directories narrow the run, and `-t <pattern>`
 filters by test name.
 
@@ -16,7 +16,8 @@ filters by test name.
 
 ## Both suites
 
-For shared tooling, dependency changes and pre-PR sweeps, run both `just test` and `just test-mobile`.
+For shared tooling, dependency changes and pre-PR sweeps, run both `just test` and `just test-mobile`
+(the `mobile` Vitest project; see `test/mobile/README.md`).
 
 ## Continuous feedback
 
@@ -80,7 +81,7 @@ If none fire, the change is internal — the edited module's tests are enough.
 - Running tests before `/code-check` is green.
 - Using `just test` (whole suite) when the change is internal to one module.
 - Reporting a run that matched no test as a pass.
-- Running `jest`, `vitest` or `pnpm test` directly instead of `just test`.
+- Running `vitest` or `pnpm test` directly instead of `just test` or `just test-mobile`.
 - Skipping tests on a behavior change (docs/comments-only is the only acceptable skip).
 
 ## Pre-approved commands

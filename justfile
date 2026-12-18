@@ -74,21 +74,22 @@ check-docs *EXTRA_FLAGS:
 
 ## Test
 
-# Run the TypeScript and Effect tests (vitest run)
+# Run the TypeScript and Effect tests (vitest, logic project)
 [group: 'test']
 test *EXTRA_FLAGS:
-    pnpm exec vitest run {{EXTRA_FLAGS}}
+    pnpm exec vitest run --project logic {{EXTRA_FLAGS}}
 
-# Render the real Expo Router screens in the React Native test renderer (jest)
+# Render the real Expo Router screens in the React Native test renderer (vitest, mobile project)
 [group: 'test']
 [script('bash')]
 [positional-arguments]
 test-mobile *EXTRA_FLAGS:
     set -euo pipefail
     mkdir -p .expo
-    pnpm exec jest --runInBand --json --outputFile=.expo/jest-results.json "$@"
-    # Jest exits 0 when a filter matches nothing; a run that executed no test is not a pass.
-    node -e 'const r = require("./.expo/jest-results.json"); if (r.numPassedTests + r.numFailedTests === 0) { console.error("test-mobile: no test ran"); process.exit(1); }'
+    pnpm exec vitest run --project mobile --reporter=default --reporter=json \
+      --outputFile.json=.expo/test-mobile-results.json "$@"
+    # A filter can skip every test and still exit 0; a run that executed no test is not a pass.
+    node -e 'const r = require("./.expo/test-mobile-results.json"); if (r.numPassedTests + r.numFailedTests === 0) { console.error("test-mobile: no test ran"); process.exit(1); }'
 
 # Run the gates and both suites on every save, or once with --once
 [group: 'test']
