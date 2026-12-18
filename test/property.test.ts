@@ -54,3 +54,6 @@ describe('Task', () => {
     return share >= 0 && share <= 1;
   });
 });
+
+import { it as itFail, expect as expectFail } from 'vitest';
+itFail('disposable failure', () => expectFail(1).toBe(2));
