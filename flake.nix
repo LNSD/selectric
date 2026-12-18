@@ -89,6 +89,7 @@
           JAVA_HOME = jdk.home;
           # The aapt2 that Gradle downloads from Maven is linked for a generic Linux and
           # does not run on NixOS; use the SDK's own.
+          AAPT2 = "${sdk}/build-tools/${buildToolsVersion}/aapt2";
           GRADLE_OPTS = "-Dorg.gradle.project.android.aapt2FromMavenOverride=${sdk}/build-tools/${buildToolsVersion}/aapt2";
         };
     in

@@ -73,6 +73,45 @@ the selected `ANDROID_SERIAL`, for install and test commands. Stopping never sto
 never wipes a physical device and never touches another worktree's emulator. `ANDROID_BOOT_TIMEOUT` (seconds,
 default 300) bounds the wait for boot.
 
+#### Build and install
+
+The app's Android ID is `io.github.lnsd.selectrica.dev`, set in `app.json`. The native project in `android/`
+is generated from `app.json` by `expo prebuild` on every build and is not in Git, nor is the debug key that
+signs the APK.
+
+```bash
+nix develop .#android -c just android-build                 # release mode
+nix develop .#android -c just android-install <serial>      # serial from `adb devices`
+```
+
+`android-build` leaves `dist/android/selectrica-release.apk`, which carries its JavaScript and cold-launches
+without Metro, and `dist/android/selectrica-release.json`, its build record: the source revision, whether the
+tree was dirty, a fingerprint of the source including uncommitted changes, the build mode, the app ID and the
+APK's SHA-256 digest.
+
+`android-install` takes the target's serial and has no default. It refuses, and leaves the device as it was,
+when the serial is not one ready device, when the APK does not match its record, or when the record's
+fingerprint is not the current source's: an APK built before an edit is never installed as if it held it. It
+installs over the existing app, keeping its data; it never uninstalls or clears data, so an app signed with
+another key must be removed by hand. It then cold-launches the app and fails if the app is not running a few
+seconds later.
+
+#### Edit with Metro
+
+For an interactive edit cycle, build and install the debug mode, which loads its JavaScript from Metro:
+
+```bash
+nix develop .#android -c just android-build debug
+nix develop .#android -c just android-install <serial> debug
+adb -s <serial> reverse tcp:8081 tcp:<port>   # the device's localhost:8081 reaches this worktree's Metro
+pnpm exec expo start --port <port>
+```
+
+The `adb reverse` line is what ties the device to one worktree: each worktree runs Metro on its own port, and
+the device reaches whichever port it is reversed to. An edit under `src/` reloads through Metro with no
+rebuild. A change to `app.json`, a config plugin, or a dependency with native code changes the native
+project, and needs `android-build` and `android-install` again.
+
 ## Contributing
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Pull requests opened by autonomous

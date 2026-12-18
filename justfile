@@ -10,10 +10,10 @@ default:
 install *EXTRA_FLAGS:
     pnpm install --frozen-lockfile {{EXTRA_FLAGS}}
 
-# Remove the dependencies and the build output (node_modules, .expo, dist)
+# Remove the dependencies and the build output (node_modules, .expo, dist, android)
 [group: 'workspace']
 clean:
-    rm -rf node_modules .expo dist
+    rm -rf node_modules .expo dist android
 
 
 ## Code formatting and linting
@@ -306,6 +306,126 @@ android-doctor:
       info "device: none ready"
     fi
     [[ "$toolchain_ok" == 1 ]]
+
+# Where android-build leaves the APK and its build record, per build mode
+ANDROID_ARTIFACTS := "dist/android"
+# The APK and its build record share this name, before .apk and .json
+ANDROID_ARTIFACT_STEM := ANDROID_ARTIFACTS + "/selectrica-"
+
+# Print a digest of the source as it is now: the commit, plus any uncommitted change
+[private]
+[script('bash')]
+android-source-fingerprint:
+    set -euo pipefail
+    # Hashes the commit, the diff of tracked files and the content of untracked files Git does
+    # not ignore. Two trees with the same digest build the same app; build output is ignored.
+    {
+      git rev-parse HEAD
+      git diff HEAD --binary
+      git ls-files --others --exclude-standard -z | xargs -0 --no-run-if-empty sha256sum
+    } | sha256sum | cut -d ' ' -f 1
+
+# Build the app into dist/android/selectrica-MODE.apk with a build record (Android shell)
+[group: 'android']
+[script('bash')]
+android-build MODE="release":
+    set -euo pipefail
+    # release: the JavaScript is bundled in, so the APK cold-launches without Metro.
+    # debug: the APK loads its JavaScript from Metro; see README.md.
+    # Both are signed with the debug key that prebuild generates; no signing material is in Git.
+    case "{{MODE}}" in
+    release) variant=Release ;;
+    debug) variant=Debug ;;
+    *) echo "android-build: MODE must be release or debug, not '{{MODE}}'" >&2; exit 2 ;;
+    esac
+    if [[ -z "${ANDROID_HOME:-}" ]]; then
+      echo "android-build: not in the Android shell; run: nix develop .#android -c just android-build" >&2
+      exit 1
+    fi
+
+    # Read the source identity before building, so an edit made during the build makes
+    # the record stale instead of silently describing a different tree.
+    revision=$(git rev-parse HEAD)
+    fingerprint=$(just android-source-fingerprint)
+    if [[ -z "$(git status --porcelain)" ]]; then dirty=false; else dirty=true; fi
+    app_id=$(node -p "require('./app.json').expo.android.package")
+
+    # android/ is generated from app.json and the config plugins, and is not in Git.
+    CI=1 pnpm exec expo prebuild --platform android --no-install
+    # x86_64 for the emulator, arm64-v8a for physical devices.
+    (cd android && ./gradlew "assemble$variant" -PreactNativeArchitectures=x86_64,arm64-v8a)
+
+    out={{ANDROID_ARTIFACTS}}
+    apk="{{ANDROID_ARTIFACT_STEM}}{{MODE}}.apk"
+    mkdir -p "$out"
+    cp "android/app/build/outputs/apk/{{MODE}}/app-{{MODE}}.apk" "$apk"
+    built_id=$("$AAPT2" dump packagename "$apk")
+    if [[ "$built_id" != "$app_id" ]]; then
+      echo "android-build: the APK is $built_id, but app.json asks for $app_id" >&2
+      exit 1
+    fi
+    digest=$(sha256sum "$apk" | cut -d ' ' -f 1)
+    cat >"{{ANDROID_ARTIFACT_STEM}}{{MODE}}.json" <<JSON
+    {
+      "revision": "$revision",
+      "dirty": $dirty,
+      "sourceFingerprint": "$fingerprint",
+      "mode": "{{MODE}}",
+      "appId": "$app_id",
+      "apk": "$apk",
+      "sha256": "$digest"
+    }
+    JSON
+    cat "{{ANDROID_ARTIFACT_STEM}}{{MODE}}.json"
+
+# Install the APK that android-build made from this source on SERIAL and cold-launch it (Android shell)
+[group: 'android']
+[script('bash')]
+android-install SERIAL MODE="release":
+    set -euo pipefail
+    # Refuses, and changes nothing on the device, when the target is not one ready device,
+    # when the APK is missing, altered or built from other source, or when installing would
+    # need the app's data erased. It never uninstalls or clears data.
+    serial="{{SERIAL}}"
+    out={{ANDROID_ARTIFACTS}}
+    apk="{{ANDROID_ARTIFACT_STEM}}{{MODE}}.apk"
+    record="{{ANDROID_ARTIFACT_STEM}}{{MODE}}.json"
+    refuse() {
+      echo "android-install: $1" >&2
+      exit 1
+    }
+
+    [[ -f "$apk" && -f "$record" ]] || refuse "no {{MODE}} build in $out; run: just android-build {{MODE}}"
+    field() { node -p "require('./$record').$1"; }
+    [[ "$(sha256sum "$apk" | cut -d ' ' -f 1)" == "$(field sha256)" ]] ||
+      refuse "$apk does not match its build record; run: just android-build {{MODE}}"
+    [[ "$(field sourceFingerprint)" == "$(just android-source-fingerprint)" ]] ||
+      refuse "$apk was built from $(field revision) (dirty: $(field dirty)), not from this source; run: just android-build {{MODE}}"
+    # The digest ties the APK to its record, and android-build checked the record's app ID.
+    app_id=$(field appId)
+
+    state=$(adb devices | awk -v serial="$serial" 'NR > 1 && $1 == serial { print $2 }')
+    case "$state" in
+    device) ;;
+    "") refuse "no target $serial; attached: $(adb devices | awk 'NR > 1 && NF { printf "%s(%s) ", $1, $2 }')" ;;
+    *) refuse "target $serial is $state, not ready; run just android-doctor for the remedy" ;;
+    esac
+
+    # -r keeps the app's data. A signature mismatch fails here instead of being
+    # resolved by uninstalling, which would erase that data.
+    if ! result=$(adb -s "$serial" install -r "$apk" 2>&1); then
+      echo "$result" >&2
+      refuse "install failed on $serial; if the installed $app_id has another signature, uninstall it yourself"
+    fi
+    adb -s "$serial" shell pm path "$app_id" | grep -q . || refuse "$app_id is not installed on $serial after install"
+
+    # -S stops a running copy first, so this is a cold launch of what was just installed.
+    launch=$(adb -s "$serial" shell am start -W -S -n "$app_id/.MainActivity")
+    grep -q '^Status: ok' <<<"$launch" || { echo "$launch" >&2; refuse "launch of $app_id on $serial failed"; }
+    sleep 3
+    pid=$(adb -s "$serial" shell pidof "$app_id" || true)
+    [[ -n "$pid" ]] || refuse "$app_id exited within 3 s of launch on $serial; see: adb -s $serial logcat -d"
+    echo "installed $apk ($(field revision), dirty: $(field dirty)) as $app_id on $serial, running as pid $pid"
 
 
 # Boot this worktree's headless emulator, or select the physical device SERIAL (Android shell)
