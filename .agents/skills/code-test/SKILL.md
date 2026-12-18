@@ -32,7 +32,7 @@ each kind. Technique detail lives in [references/](references/README.md); the ta
 
 | What changed                                                | Kind of test             | Where                            | Run                       |
 |-------------------------------------------------------------|--------------------------|----------------------------------|---------------------------|
-| Effect logic: a service, layer, error or pure function      | Effect test, `it.effect` | beside the code, or under `test/` | `just test <path>`        |
+| Effect logic: a service, layer, error or pure function      | [Effect test](references/effect.md), `it.effect` | beside the code, or under `test/` | `just test <path>`        |
 | A Schema, a decoder or encoder, or a pure function with an invariant | [Property test](references/property.md), `it.prop` | beside the code, or under `test/` | `just test <path>` |
 | What a screen shows or how it responds                      | Screen integration test  | `test/mobile/`                   | `just test-mobile <file>` |
 | Behaviour only a device can show: launch, native modules, offline | Device journey     | `test/android/`                  | `/android-test`           |

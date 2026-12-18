@@ -1,0 +1,53 @@
+import { describe, expect, it } from '@effect/vitest';
+import { Effect, Layer, Schema } from 'effect';
+import { HttpClient, HttpClientResponse } from 'effect/http';
+
+const Issue = Schema.Struct({ key: Schema.String, title: Schema.String });
+
+const getIssue = (key: string) =>
+  Effect.gen(function* () {
+    const client = (yield* HttpClient.HttpClient).pipe(HttpClient.filterStatusOk);
+    const response = yield* client.get(`https://multica.test/api/issues/${key}`);
+    return yield* HttpClientResponse.schemaBodyJson(Issue)(response);
+  });
+
+// Answers every request with the given response, as Effect's own HttpApiClient tests do.
+const respondWith = (response: () => Response) =>
+  Layer.succeed(
+    HttpClient.HttpClient,
+    HttpClient.make((request) => Effect.succeed(HttpClientResponse.fromWeb(request, response()))),
+  );
+
+describe('an HTTP call', () => {
+  it.effect('decodes a successful response', () =>
+    Effect.gen(function* () {
+      const issue = yield* getIssue('SEL-1').pipe(
+        Effect.provide(respondWith(() => Response.json({ key: 'SEL-1', title: 'First' }))),
+      );
+      expect(issue).toEqual({ key: 'SEL-1', title: 'First' });
+    }),
+  );
+
+  it.effect('fails with the status on an error response', () =>
+    Effect.gen(function* () {
+      const error = yield* getIssue('SEL-1').pipe(
+        Effect.provide(respondWith(() => new Response(null, { status: 404 }))),
+        Effect.flip,
+      );
+      expect(error._tag).toBe('HttpClientError');
+      expect(error).toMatchObject({
+        reason: { _tag: 'StatusCodeError', response: { status: 404 } },
+      });
+    }),
+  );
+
+  it.effect('fails to decode a body of the wrong shape', () =>
+    Effect.gen(function* () {
+      const error = yield* getIssue('SEL-1').pipe(
+        Effect.provide(respondWith(() => Response.json({ key: 'SEL-1' }))),
+        Effect.flip,
+      );
+      expect(error._tag).toBe('SchemaError');
+    }),
+  );
+});
