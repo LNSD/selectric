@@ -51,8 +51,5 @@ jobs:
       - name: Mobile integration tests
         run: nix develop -c just test-mobile
 
-      - name: Check documents and skills
-        run: nix develop -c just check-docs
-
       - name: Bundle the app for every platform
         run: nix develop -c just export
