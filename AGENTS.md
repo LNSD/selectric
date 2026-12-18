@@ -196,6 +196,7 @@ Use these gates before considering work complete:
 | Format | `/code-format` after edits and before checks |
 | Check | `/code-check` after formatting; type errors must be fixed |
 | Lint | `/code-check` lint path; findings must be fixed |
+| Generated code | `just gen` after changing a generator's input; `just check-gen` fails when its output is not committed and current |
 | Tests | `/code-test` after checks are green; default to the edited module |
 | Mutation | `just test-mutation` after the tests for a change pass; report-only, read the survivors in the changed files (`/code-test`) |
 | Rules | `/code-rules-check` after tests pass; every violation fixed or justified |

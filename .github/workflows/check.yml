@@ -4,6 +4,7 @@
 # types: the code type-checks (tsc).
 # lint:  the code passes the lint rules (biome).
 # deps:  the dependency versions match the Expo SDK's expected versions.
+# gen:   the generated code is committed and matches what its generators produce.
 name: check
 on:
   push:
@@ -83,3 +84,16 @@ jobs:
 
       - name: Check dependency versions against the Expo SDK
         run: nix develop -c just check-deps
+
+  gen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+
+      - name: Check the generated code is committed and current
+        run: nix develop -c just check-gen

@@ -36,6 +36,14 @@ repos:
     stages: [pre-push, manual]
     pass_filenames: false
     require_serial: true
+  - id: check-gen
+    name: Check the generated code is committed and current
+    language: system
+    entry: just check-gen
+    stages: [pre-push, manual]
+    pass_filenames: false
+    always_run: true
+    require_serial: true
   - id: test
     name: Run the tests
     language: system
