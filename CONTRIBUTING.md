@@ -53,6 +53,9 @@ the history keeps.
   body without the `Signed-off-by:` trailer, followed by `Closes #N` for the issue it resolves. The commit
   message never carries the issue or pull request number.
 
+CI enforces part of this: the `commits / structure` check fails a pull request that is not exactly
+one non-merge commit, or whose title differs from the commit title.
+
 ## Commits
 
 - **Conventional Commits**: `type(scope): description`, at most 72 characters. The message states what the

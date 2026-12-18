@@ -1,12 +1,15 @@
 # Proves the pull request's own commits follow CONTRIBUTING.md.
 #
-# - message: every commit in the pull request's range passes gitlint.
+# - message:   every commit in the pull request's range passes gitlint.
+# - structure: the pull request is one commit, not a merge, and its title is the commit title.
 #
 # Pull requests only: the squash merge rewrites the message that lands on main.
 name: commits
 on:
   pull_request:
     branches: [main]
+    # edited: a title change reruns the title check.
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read
@@ -37,3 +40,29 @@ jobs:
         run: >-
           nix develop -c just check-commit-msg
           "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+
+  structure:
+    # Not skipped for Renovate: its pull requests are one commit titled as the commit.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The base commit bounds the pull request's range.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+
+      - name: Check the pull request is one commit
+        run: >-
+          nix develop -c just check-commit-structure
+          "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+
+      - name: Check the pull request title is the commit title
+        env:
+          # Passed through the environment so the title is never run as shell.
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: >-
+          nix develop -c just check-pr-title "$PR_TITLE"
+          "${{ github.event.pull_request.head.sha }}"
