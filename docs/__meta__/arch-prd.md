@@ -18,8 +18,8 @@ and checkable. How the feature is built goes in a design document, and each deci
 goes in a decision record; the PRD links them. What shipped goes in the feat doc, which links the PRD; the PRD
 never links it back, as the [arch](arch.md#4-cross-references) corpus states.
 
-The examples in this spec are illustrative: they show the shape of a document in selectric's subject matter, and
-state no requirement or decision selectric has made.
+The examples in this spec are illustrative: they show the shape of a document in selectrica's subject matter, and
+state no requirement or decision selectrica has made.
 
 ## 1. Naming
 

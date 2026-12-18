@@ -31,8 +31,8 @@ It documents behavior a user can invoke or observe on their phone. Internal arch
 such a surface belong in `docs/code/` or `docs/arch/`, and get no feat doc; the schema a response is decoded
 with is one example.
 
-The examples in this spec are illustrative: they show the shape of a document in selectric's subject matter, and
-describe no feature selectric has.
+The examples in this spec are illustrative: they show the shape of a document in selectrica's subject matter, and
+describe no feature selectrica has.
 
 ### The Corpus Grows With Features
 
@@ -323,7 +323,7 @@ found by one glob.
 
 ### Examples by Domain
 
-The names below are illustrative: they show the shape of a hierarchy, not features selectric has.
+The names below are illustrative: they show the shape of a hierarchy, not features selectrica has.
 
 **Inbox features:**
 ```
@@ -489,8 +489,8 @@ and on review.
 
 ### DON'T
 
-- Mention how selectric is developed: no `just` recipe, CI job or contributor skill. A feat doc is
-  read by someone using selectric, and what a contributor runs lives in `AGENTS.md` and the skills
+- Mention how selectrica is developed: no `just` recipe, CI job or contributor skill. A feat doc is
+  read by someone using selectrica, and what a contributor runs lives in `AGENTS.md` and the skills
 - Duplicate content from `docs/code/` (link instead)
 - Explain code logic; name the source file and let the code speak
 - Restate a sibling's or the base's behaviour (link instead)
@@ -657,7 +657,7 @@ Before committing a feat doc:
 - [ ] The document has one subject — a single reason to change
 - [ ] No behaviour is restated from a sibling or from `docs/code/` (linked instead)
 - [ ] Examples are accurate, and every screen and action shown is one the app has
-- [ ] Nothing describes how selectric is developed: no `just` recipe, CI job or contributor skill
+- [ ] Nothing describes how selectrica is developed: no `just` recipe, CI job or contributor skill
 - [ ] No dependency version, release status, benchmark figure, or migration narrative appears
 - [ ] Terminology matches the Key Concepts section
 

@@ -245,7 +245,7 @@ Code rules scoped to one module of the app, using the `module-` prefix followed 
 under `src/`: the doc governing `src/api` is `module-api`, and its `scope` carries
 the same name, `module:api`. A security companion takes the same name plus `-security`. A feat doc
 spells a module the same way in its `components`, so one `module:<name>` finds both the code rules and the feat
-docs of a module. The module names in this spec other than `selectric` are illustrative; they show the spelling,
+docs of a module. The module names in this spec other than `selectrica` are illustrative; they show the spelling,
 not what the app holds.
 
 A document governing a family of sibling modules names the family, not one member: `module-api` would

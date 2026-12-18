@@ -1,12 +1,12 @@
 ---
 name: "docs-readme"
-description: "Narrative entry point to the selectric documentation, stating how it is organized and where to find what governs it. Load when orienting in docs/ or deciding where a document belongs"
+description: "Narrative entry point to the selectrica documentation, stating how it is organized and where to find what governs it. Load when orienting in docs/ or deciding where a document belongs"
 type: "meta"
 ---
 
-# selectric Documentation
+# selectrica Documentation
 
-Welcome to the selectric documentation.
+Welcome to the selectrica documentation.
 
 Each directory here is a corpus, governed by the spec of the same name in [`__meta__/`](__meta__/) and by the
 namespace specs that continue that name. Each spec states what its corpus holds, and `lorecraft inspect` lists

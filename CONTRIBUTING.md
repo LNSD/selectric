@@ -56,7 +56,7 @@ the history keeps.
 ## Commits
 
 - **Conventional Commits**: `type(scope): description`, at most 72 characters. The message states what the
-  change does for the people and agents using selectric, not which files moved.
+  change does for the people and agents using selectrica, not which files moved.
 - **Signed off**, with `git commit -s`. The `Signed-off-by:` trailer certifies the Developer Certificate of
   Origin: that you wrote the change, or have the right to submit it, under this project's licences.
 - **Signed**, with a GPG or SSH key registered on your GitHub account, so the commit shows as Verified.

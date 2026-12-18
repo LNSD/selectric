@@ -1,6 +1,6 @@
-# selectric - Agent Guide
+# selectrica - Agent Guide
 
-Selectric (a codename) is a mobile client for [Multica](https://github.com/multica-ai/multica), the AI agent
+Selectrica (a codename) is a mobile client for [Multica](https://github.com/multica-ai/multica), the AI agent
 work-management platform. It is an Expo app, written in TypeScript with React Native and expo-router, and it
 talks to a Multica server over the same HTTP API the `multica` CLI uses. The API client, its errors, its
 schemas and the app's services are written with [Effect](https://effect.website): `Schema` for every shape that
@@ -13,9 +13,9 @@ that is not on disk.
 
 ## The Goal: The Experience on a Phone
 
-**How selectric feels in the hand is the point of the app. The user's experience on a phone comes first, ahead
+**How selectrica feels in the hand is the point of the app. The user's experience on a phone comes first, ahead
 of every other design concern.** The user can already read and act on Multica from a browser or the CLI.
-Selectric earns its place only if checking on agents and their work from a phone is plainly faster and easier
+Selectrica earns its place only if checking on agents and their work from a phone is plainly faster and easier
 than that.
 
 The user is a person with a phone, a few spare seconds and an unreliable connection. Judge every decision from

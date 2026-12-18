@@ -264,7 +264,7 @@ refactor(api): let a failed request carry the server's own message
 The title states what became possible for the code; the summary names the feature that needed it.
 
 **Skills are `chore`.** A commit confined to `.agents/skills/` changes the tooling contributors' agents
-run on this repository, and ships nothing to anyone using selectric, so it is `chore(skills)` whatever the
+run on this repository, and ships nothing to anyone using selectrica, so it is `chore(skills)` whatever the
 edit: a new section, a rewritten workflow, a narrower `allowed-tools`.
 
 ### Summary

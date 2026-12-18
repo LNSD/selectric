@@ -72,7 +72,7 @@ experimental (2)
 Summary: 3 stable, 2 experimental (5 total)
 ```
 
-The names in the sample are illustrative; they are not features selectric has.
+The names in the sample are illustrative; they are not features selectrica has.
 
 **Use this when**: You need an overview of feature maturity across the project.
 
