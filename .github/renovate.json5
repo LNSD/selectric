@@ -1,0 +1,33 @@
+{
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  extends: [
+    'config:recommended',
+    ':semanticCommits',
+    ':semanticCommitTypeAll(chore)',
+    'helpers:pinGitHubActionDigests',
+  ],
+  schedule: [
+    // At 05:00AM on day-of-month 1 and 15
+    '* 5 1,15 * *',
+  ],
+  configMigration: true,
+  rebaseWhen: 'behind-base-branch',
+  lockFileMaintenance: {
+    enabled: true,
+    automerge: true,
+    automergeType: 'branch',
+  },
+  enabledManagers: [
+    'npm',
+    'nodenv',
+    'github-actions',
+  ],
+  packageRules: [
+    {
+      // The Expo SDK pins the versions of react, react-native and the expo-* packages;
+      // upgrade them together with `expo install --fix`, not one by one.
+      matchPackageNames: ['expo', 'expo-*', 'react', 'react-dom', 'react-native', 'react-native-*', '@types/react'],
+      enabled: false,
+    },
+  ],
+}

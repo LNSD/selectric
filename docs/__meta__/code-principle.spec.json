@@ -1,0 +1,48 @@
+{
+  "$schema": "https://raw.githubusercontent.com/lnsd/lorecraft/v0.4.0/docs/schemas/structure.spec.json",
+  "description": "Narrows code.spec.json for docs/code/principle-*.md, which is applied as well. The prose authority is docs/__meta__/code-principle.md. The frontmatter fixes type and scope. The four rule sections open the document, in this order; what closes it is code.spec.json's business.",
+  "frontmatter": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "const": "principle"
+      },
+      "scope": {
+        "const": "global"
+      }
+    }
+  },
+  "outline": [
+    {
+      "section": "Rule",
+      "description": "A clear, actionable statement of what to do and what not to do, including guidance on how to recognize violations.",
+      "examples": [
+        "A function may only talk to its immediate collaborators. Do not reach through chains of values to get at\nsomething buried deep in the graph. A function may call methods on its own service, on values passed to it, on\nvalues it created, and on the services it requires from its context.\n\nIf you write `a.b().c().doSomething()` — or, with public fields, `a.b.c.doSomething()` — you are violating\nthe principle. Stop at `a.b()`: if you need something from `c`, ask `a` (or `b`) to hand you the value, or\naccept the value as a parameter."
+      ]
+    },
+    {
+      "section": "Examples",
+      "description": "At least one and recommended no more than five Bad/Good pairs in TypeScript, Bad first, idiomatic for this project (strict TypeScript, a tagged error for every failure, no throw or as assertion outside a test), each with a brief context and comments saying why it is bad or good. Examples are fabricated and cite no module; several are a numbered list.",
+      "examples": [
+        "1. **Ask the collaborator, don't navigate its internals**\n   A session store owns a `Map<WorkspaceId, Session>`, the key scheme, and the \"is this workspace signed in\" decision.\n\n```ts\n// ❌ Bad — reaches through the store into its map and through the session into its HTTP client.\n// This caller now depends on the key being the workspace id, on sessions being cached in a Map,\n// and on Session exposing its raw client. Any of the three changing breaks it, and nothing in\n// the types says this caller exists.\nconst fetchInbox = (store: SessionStore, workspace: Workspace) =>\n  Effect.gen(function* () {\n    const session = store.sessions.get(workspace.id)!;\n    return yield* session.http.get('/inbox');\n  });\n```\n\n```ts\n// ✅ Good — one call to the immediate collaborator, which answers the question completely.\n// This caller knows two things: ask the store for a session, or report why it cannot have one.\nconst fetchInbox = (workspace: Workspace) =>\n  Effect.gen(function* () {\n    const store = yield* SessionStore;\n    const session = yield* store.sessionFor(workspace); // fails with SignedOut\n    return yield* session.inbox();\n  });\n```"
+      ]
+    },
+    {
+      "section": "Why It Matters",
+      "description": "The practical consequences of violating the principle and the benefits of following it, focused on maintenance burden, coupling, bug risk and testability.",
+      "examples": [
+        "Reach-through chains turn a private implementation detail into a public contract by accident. When a store\nchanges its cache key from the workspace id to `(workspace, user)`, every caller that read its map breaks — and\nnothing in the types told you those callers existed. Keeping to immediate collaborators lets a module\nrestructure its internals as long as its functions keep their meaning."
+      ]
+    },
+    {
+      "section": "Pragmatism Caveat",
+      "description": "When deviation from the principle is acceptable and what documentation it requires; it must state that undocumented violations are always wrong.",
+      "examples": [
+        "A short reach-through is occasionally the honest choice: navigating a plain data structure you own (a\ndecoded config, a payload you just validated) is reading data, not coupling. The rule targets navigation\nthrough _behavioral_ values that could hide their internals. When you deliberately reach through one, add a\ncomment explaining why the alternatives (a delegating method on the direct collaborator, or passing the value\nin) were rejected. An undocumented violation is always wrong."
+      ]
+    },
+    {
+      "any": true
+    }
+  ]
+}

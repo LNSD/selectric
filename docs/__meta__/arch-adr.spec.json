@@ -1,0 +1,65 @@
+{
+  "$schema": "https://raw.githubusercontent.com/lnsd/lorecraft/v0.4.0/docs/schemas/structure.spec.json",
+  "description": "The machine-checkable half of docs/__meta__/arch-adr.md#2-frontmatter and docs/__meta__/arch-adr.md#3-sections. Context, Decision and Consequences in that order, with any other section before, between or after them. No section has a word cap and the file has no token budget.",
+  "frontmatter": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "type": "string",
+        "pattern": "^adr-[0-9]{3}-[a-z0-9]+(?:-[a-z0-9]+)*$",
+        "description": "adr-<NNN>-<subject>: the document number docs/__meta__/arch.md allocates, one sequence shared by every document in docs/arch/, then the subject in a few kebab-case words. See docs/__meta__/arch-adr.md#1-naming.",
+        "examples": [
+          "adr-004-offline-cache"
+        ]
+      },
+      "type": {
+        "const": "adr"
+      },
+      "status": {
+        "enum": [
+          "proposed",
+          "accepted",
+          "rejected",
+          "superseded",
+          "deprecated"
+        ],
+        "description": "accepted once the owner settles it; frozen once rejected, superseded or deprecated."
+      }
+    }
+  },
+  "outline": [
+    {
+      "any": true
+    },
+    {
+      "section": "Context",
+      "description": "The situation and the forces that call for a decision.",
+      "examples": [
+        "A member opens the app in places with no signal: a train, a lift, a basement. The API answers only online,\nand a screen that waits for it shows nothing at all."
+      ]
+    },
+    {
+      "any": true
+    },
+    {
+      "section": "Decision",
+      "description": "What is decided, as statements a reader can hold the result to.",
+      "examples": [
+        "1. **Every list the app shows is read from a local cache** that the API refreshes. A screen renders the cache\n   at once and updates when the refresh lands."
+      ]
+    },
+    {
+      "any": true
+    },
+    {
+      "section": "Consequences",
+      "description": "What follows from the decision: what changes, what it costs, and what stays true.",
+      "examples": [
+        "- **A screen can show stale data.** Every cached list carries the time it was loaded, and the screen shows it\n  when the refresh fails."
+      ]
+    },
+    {
+      "any": true
+    }
+  ]
+}

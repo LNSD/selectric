@@ -1,0 +1,48 @@
+{
+  "$schema": "https://raw.githubusercontent.com/lnsd/lorecraft/v0.4.0/docs/schemas/structure.spec.json",
+  "description": "Narrows code.spec.json for docs/code/pattern-*.md, which is applied as well. The prose authority is docs/__meta__/code-pattern.md. The frontmatter fixes type and scope. The four rule sections open the document, in this order; what closes it is code.spec.json's business.",
+  "frontmatter": {
+    "type": "object",
+    "properties": {
+      "type": {
+        "const": "core"
+      },
+      "scope": {
+        "const": "global"
+      }
+    }
+  },
+  "outline": [
+    {
+      "section": "Rule",
+      "description": "A clear, actionable statement of what the pattern solves and when to apply it, including how to recognize the situations where the pattern is needed.",
+      "examples": [
+        "Brand an identifier when two values share a primitive type but must never be swapped. A workspace id and an issue id are both strings; branding each with `Schema.brand` makes passing one where the other is expected a type error. The brand is applied once, where the value is decoded from the API, so code past the edge never holds a bare string that claims to be an id."
+      ]
+    },
+    {
+      "section": "Examples",
+      "description": "At least one and recommended no more than five Bad/Good pairs in TypeScript, Bad first, each with a brief context and comments saying why it is bad or good. Examples are fabricated and cite no module; several are a numbered list.",
+      "examples": [
+        "```ts\n// ❌ Bad — both ids are plain strings; the arguments were swapped and every request returned 404\nconst fetchIssue = (workspaceId: string, issueId: string) =>\n  client.get(`/workspaces/${workspaceId}/issues/${issueId}`);\n\nfetchIssue(issue.id, workspace.id); // compiles\n```\n\n```ts\n// ✅ Good — each id carries its brand from the edge, so a swap is a type error\nconst WorkspaceId = Schema.String.pipe(Schema.brand('WorkspaceId'));\ntype WorkspaceId = typeof WorkspaceId.Type;\nconst IssueId = Schema.String.pipe(Schema.brand('IssueId'));\ntype IssueId = typeof IssueId.Type;\n\nconst fetchIssue = (workspaceId: WorkspaceId, issueId: IssueId) =>\n  client.get(`/workspaces/${workspaceId}/issues/${issueId}`);\n\nfetchIssue(issue.id, workspace.id); // error: IssueId is not assignable to WorkspaceId\n```"
+      ]
+    },
+    {
+      "section": "Why It Matters",
+      "description": "The practical consequences of not using the pattern and the benefits of applying it, focused on type safety, failure modes caught early, maintainability and correctness.",
+      "examples": [
+        "Identifiers that share a primitive type are interchangeable to the compiler, so a swap surfaces at runtime as a 404 or, worse, as another workspace's data. A brand costs nothing at runtime and turns the swap into a type error at the call site, where the mistake is made."
+      ]
+    },
+    {
+      "section": "Pragmatism Caveat",
+      "description": "When the pattern is overkill and a simpler alternative suffices; every pattern must acknowledge when not to use it.",
+      "examples": [
+        "Not every string needs a brand. A value that never leaves one function, or a display label nobody passes around, is clearer as a plain string. Brand the values that cross module boundaries and that a caller could confuse with a sibling of the same type, identifiers above all."
+      ]
+    },
+    {
+      "any": true
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+---
+name: code-check
+description: Type-check and lint TypeScript code after changes. Use after editing .ts or .tsx files, when user mentions type errors, linting, Biome warnings, dependency versions, or before commits/PRs. Prefers IDE diagnostics when available, then runs `just check` (tsc) and `just lint` (Biome).
+allowed-tools: Bash(just check:*) Bash(just lint:*) Bash(just check-deps:*) Bash(just export:*) mcp__ide__getDiagnostics LSP
+---
+
+# Code Checking Skill
+
+This skill validates the project codebase: types with `tsc`, lints with Biome, dependency versions against the
+Expo SDK, and, when warranted, a bundle of the app. It is ordered for **minimum wall-clock time to first error**:
+cheapest signal first, auto-fix before hand-fix.
+
+## When to Use This Skill
+
+Use this skill when you need to:
+- Validate TypeScript code after making changes
+- Lint code with Biome (and apply its safe fixes)
+- Confirm dependencies match the Expo SDK after a dependency change
+- Ensure code quality before commits or PRs
+
+## Command Selection: Funnel
+
+Run the stages in order. Move to the next stage only after the current one is clean.
+
+```
+Stage 0 (optional)        Stage 1 — mandatory    Stage 2 — mandatory        Stage 3 — on signal
+IDE diagnostics      →    just check (tsc)   →   just lint --write     →    just check-deps / just export
+```
+
+`tsc` checks the whole project at once; there is no per-module variant, and the project is small enough that
+none is needed.
+
+## Stage 0 — IDE Diagnostics (Fast Path)
+
+Use this stage only when the agent runtime exposes IDE or LSP diagnostics. Call `mcp__ide__getDiagnostics` once
+with no `uri`; if it errors or is absent, skip to Stage 1. Otherwise call it per edited file and fix what it
+reports. **Stage 0 is advisory, never terminal**: the editor may be stale.
+
+## Available Commands
+
+### Type-check
+```bash
+just check [EXTRA_FLAGS]
+```
+Runs `tsc --noEmit` over the project, tests included.
+
+### Lint
+```bash
+just lint [EXTRA_FLAGS]
+```
+Runs `biome lint`. `just lint --write` applies the safe fixes; re-run without it to list the residue, then
+hand-fix it. Re-run `/code-format` if fixes changed source.
+
+### Dependency versions
+```bash
+just check-deps
+```
+Runs `expo install --check`. Run it when `package.json` or `pnpm-lock.yaml` changed.
+
+### Bundle smoke check
+```bash
+just export
+```
+Runs `expo export --platform all`: Metro bundles the app for every platform. Run it when routes under
+`src/app/`, `app.json`, Babel or Metro configuration, or a native dependency changed. It writes `dist/`, which is
+ignored.
+
+## Notes
+
+### MANDATORY: Run Checks After Changes
+
+Before considering a task complete: `just check` and `just lint` MUST pass with zero errors and zero warnings.
+
+### Example Workflow
+
+1. Format changes: use `/code-format`.
+2. **Stage 0** — probe `mcp__ide__getDiagnostics`; fix what it reports.
+3. **Stage 1** — `just check` → fix type errors → repeat until clean.
+4. **Stage 2** — `just lint --write`, then `just lint` for the residue; hand-fix it.
+5. **Stage 3** — `just check-deps` after a dependency change; `just export` after a routing or build change.
+6. Done when every stage that ran is clean.
+
+## Common Mistakes to Avoid
+
+### Anti-patterns
+- **Never run `tsc`, `biome` or `expo` directly** — use the `just` recipes.
+- **Never silence an error with `any`, `as` or `@ts-expect-error`** to get a green check; fix the type.
+- **Never skip Stage 1 because Stage 0 is clean.**
+- **Never ignore lint warnings** — CI runs `just lint`.
+
+## Pre-approved Commands
+
+These commands can run without user permission:
+- `mcp__ide__getDiagnostics` and `LSP` operations — read-only.
+- `just check`, `just lint`, `just lint --write`, `just check-deps`, `just export`.
+
+## Next Steps
+
+After all checks pass:
+1. **Run targeted tests when warranted** → Use `/code-test`
+2. **Check the changeset against the rules** → Use `/code-rules-check`
+3. **Commit changes** → Ensure all checks are green first
