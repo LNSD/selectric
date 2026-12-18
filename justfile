@@ -95,8 +95,8 @@ check-commit-msg RANGE="origin/main..HEAD" *EXTRA_FLAGS:
         >&2 echo "=============================================================="
         >&2 echo "Required command 'gitlint' not available ❌"
         >&2 echo ""
-        >&2 echo "Please install gitlint using the install recipe"
-        >&2 echo "  just install-gitlint"
+        >&2 echo "Run this recipe in the dev shell, which provides gitlint"
+        >&2 echo "  nix develop -c just check-commit-msg"
         >&2 echo "=============================================================="
         exit 1
     fi
@@ -121,11 +121,8 @@ install-git-hooks HOOKS=PRECOMMIT_DEFAULT_HOOKS:
         >&2 echo "=============================================================="
         >&2 echo "Required command 'pre-commit' not available ❌"
         >&2 echo ""
-        >&2 echo "Please install pre-commit using your preferred package manager"
-        >&2 echo "  pip install pre-commit"
-        >&2 echo "  pacman -S pre-commit"
-        >&2 echo "  apt-get install pre-commit"
-        >&2 echo "  brew install pre-commit"
+        >&2 echo "Run this recipe in the dev shell, which provides pre-commit"
+        >&2 echo "  nix develop -c just install-git-hooks"
         >&2 echo "=============================================================="
         exit 1
     fi
@@ -144,19 +141,11 @@ remove-git-hooks HOOKS=PRECOMMIT_DEFAULT_HOOKS:
         >&2 echo "=============================================================="
         >&2 echo "Required command 'pre-commit' not available ❌"
         >&2 echo ""
-        >&2 echo "Please install pre-commit using your preferred package manager"
-        >&2 echo "  pip install pre-commit"
-        >&2 echo "  pacman -S pre-commit"
-        >&2 echo "  apt-get install pre-commit"
-        >&2 echo "  brew install pre-commit"
+        >&2 echo "Run this recipe in the dev shell, which provides pre-commit"
+        >&2 echo "  nix develop -c just remove-git-hooks"
         >&2 echo "=============================================================="
         exit 1
     fi
 
     # Remove all Git hooks (see PRECOMMIT_HOOKS for default hooks)
     pre-commit uninstall --config {{PRECOMMIT_CONFIG}} {{replace_regex(HOOKS, "\\s*([a-z-]+)\\s*", "--hook-type $1 ")}}
-
-# Install gitlint, which the commit-msg hook and `check-commit-msg` run (uv tool install)
-[group: 'misc']
-install-gitlint:
-    uv tool install gitlint-core

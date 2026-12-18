@@ -20,8 +20,10 @@ Multica server over the same HTTP API the `multica` CLI uses, through a client w
 
 ## Development
 
-The tools are Node.js, [pnpm](https://pnpm.io) (the version pinned in `package.json`) and
-[just](https://just.systems). `just --list` shows the recipes:
+The toolchain (Node.js, [pnpm](https://pnpm.io), [just](https://just.systems) and the commit and docs
+checkers) comes from the Nix flake in `flake.nix`. Install [Nix](https://nixos.org/download) with flakes
+enabled, then enter the dev shell with `nix develop`, or let [direnv](https://direnv.net) load it from
+`.envrc`. In the shell, `just --list` shows the recipes:
 
 ```bash
 just install   # install the dependencies

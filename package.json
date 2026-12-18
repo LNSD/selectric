@@ -4,7 +4,6 @@
   "private": true,
   "license": "MIT OR Apache-2.0",
   "main": "expo-router/entry",
-  "packageManager": "pnpm@12.29.0",
   "engines": {
     "node": ">=22"
   },

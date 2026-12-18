@@ -23,43 +23,33 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-
-      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
-
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
 
       - name: Check commit messages
         if: github.event_name == 'pull_request'
         run: |
-          just install-gitlint
-          just check-commit-msg "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+          nix develop -c just check-commit-msg "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
 
       - name: Install dependencies
-        run: just install
+        run: nix develop -c just install
 
       - name: Check formatting
-        run: just fmt-check
+        run: nix develop -c just fmt-check
 
       - name: Type-check
-        run: just check
+        run: nix develop -c just check
 
       - name: Lint
-        run: just lint
+        run: nix develop -c just lint
 
       - name: Check dependency versions against the Expo SDK
-        run: just check-deps
+        run: nix develop -c just check-deps
 
       - name: Tests
-        run: just test
+        run: nix develop -c just test
 
       - name: Check documents and skills
-        run: just check-docs
+        run: nix develop -c just check-docs
 
       - name: Bundle the app for every platform
-        run: just export
+        run: nix develop -c just export
