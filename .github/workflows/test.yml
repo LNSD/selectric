@@ -1,3 +1,11 @@
+# Runs every test suite, one job each, so a red pull request names the suite that failed.
+#
+# unit:     the TypeScript and Effect logic (just test).
+# mobile:   the real Expo Router screens render and behave (just test-mobile).
+# bundle:   the app bundles for every platform (just export).
+# mutation: which source mutations no test catches, report-only (just test-mutation).
+#
+# A suite that runs no test fails its job.
 name: test
 on:
   pull_request:
@@ -9,10 +17,59 @@ permissions:
   contents: read
 
 concurrency:
-  cancel-in-progress: true
+  # Cancel a superseded pull request run; never cancel a push to main.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
   group: ${{ github.workflow }}-${{ github.ref }}
 
 jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+
+      - name: Install dependencies
+        run: nix develop -c just install
+
+      - name: Unit tests
+        run: nix develop -c just test
+
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+
+      - name: Install dependencies
+        run: nix develop -c just install
+
+      - name: Mobile integration tests
+        run: nix develop -c just test-mobile
+
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+
+      - name: Install dependencies
+        run: nix develop -c just install
+
+      - name: Bundle the app for every platform
+        run: nix develop -c just export
+
   # Report-only: not a required check, and Stryker breaks no build (thresholds.break is null).
   mutation:
     runs-on: ubuntu-latest

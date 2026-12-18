@@ -45,11 +45,3 @@ jobs:
       - name: Check dependency versions against the Expo SDK
         run: nix develop -c just check-deps
 
-      - name: Tests
-        run: nix develop -c just test
-
-      - name: Mobile integration tests
-        run: nix develop -c just test-mobile
-
-      - name: Bundle the app for every platform
-        run: nix develop -c just export
