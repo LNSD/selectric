@@ -428,6 +428,163 @@ android-install SERIAL MODE="release":
     echo "installed $apk ($(field revision), dirty: $(field dirty)) as $app_id on $serial, running as pid $pid"
 
 
+# Where android-profile and android-trace keep their reports and traces; local, never in Git
+ANDROID_PROFILE_DIR := ".android-target/profile"
+
+# Time cold launches of the installed app on this worktree's target, to initial display (Android shell)
+[group: 'android']
+[script('bash')]
+android-profile MODE="release" RUNS="10" WARMUP="1":
+    set -euo pipefail
+    # Workload: a cold launch of MainActivity, timed to its initial display (TTID) by the
+    # activity manager (`am start -W`, TotalTime). -S kills the process first, so every launch
+    # starts a new process; the file cache stays warm, since dropping it needs root.
+    # The first WARMUP launches are run and discarded. A launch that fails or reports no time
+    # is recorded as missing, never as a number, and any missing sample fails the recipe.
+    target=$(just _android-profile-target {{MODE}} android-profile)
+    source "$target"
+    field() { node -p "require('./$record').$1"; }
+    runs={{RUNS}}
+    warmup={{WARMUP}}
+    [[ "$runs" =~ ^[1-9][0-9]*$ && "$warmup" =~ ^[0-9]+$ ]] ||
+      { echo "android-profile: RUNS must be a positive number and WARMUP a number" >&2; exit 2; }
+
+    launch_ms() {
+      local out
+      out=$(adb shell am start -W -S -n "$app_id/.MainActivity" 2>&1 | tr -d '\r') || true
+      if grep -q '^Status: ok' <<<"$out"; then
+        sed -nE 's/^TotalTime: ([0-9]+)$/\1/p' <<<"$out"
+      fi
+    }
+
+    for ((i = 1; i <= warmup; i++)); do launch_ms >/dev/null; done
+    samples=()
+    for ((i = 1; i <= runs; i++)); do
+      ms=$(launch_ms)
+      samples+=("${ms:-null}")
+      echo "launch $i/$runs: ${ms:-missing}${ms:+ ms}"
+    done
+    adb shell am force-stop "$app_id"
+
+    timed=$(printf '%s\n' "${samples[@]}" | grep -E '^[0-9]+$' | sort -n || true)
+    count=$(grep -c . <<<"$timed" || true)
+    missing=$((runs - count))
+    if ((count == 0)); then
+      median=null
+    else
+      # The middle sample, or the mean of the two middle samples for an even count.
+      median=$(awk -v n="$count" '{ v[NR] = $1 } END { print (n % 2) ? v[(n + 1) / 2] : (v[n / 2] + v[n / 2 + 1]) / 2 }' <<<"$timed")
+    fi
+
+    report="$profile_dir/launch-$(date -u +%Y%m%dT%H%M%SZ)-$$.json"
+    raw=$(IFS=,; echo "${samples[*]}")
+    cat >"$report" <<JSON
+    {
+      "workload": "cold launch of $app_id/.MainActivity to initial display (am start -W -S, TotalTime)",
+      "kind": "$kind",
+      "target": "$ANDROID_TARGET_KIND",
+      "device": "$model",
+      "os": "$os",
+      "mode": "{{MODE}}",
+      "revision": "$(field revision)",
+      "dirty": $(field dirty),
+      "apkSha256": "$(field sha256)",
+      "warmup": $warmup,
+      "runs": $runs,
+      "missing": $missing,
+      "samplesMs": [$raw],
+      "medianMs": $median
+    }
+    JSON
+    cat "$report"
+    echo "report: $report ($kind)"
+    if ((missing > 0)); then
+      echo "android-profile: $missing of $runs launches gave no time; the result is inconclusive" >&2
+      exit 1
+    fi
+
+# Record one Perfetto trace of a cold launch, to inspect a slow run in ui.perfetto.dev (Android shell)
+[group: 'android']
+[script('bash')]
+android-trace MODE="release" DURATION="10":
+    set -euo pipefail
+    # The trace stays on this machine: it is pulled into the profile directory, deleted from
+    # the device, and only the newest five are kept. An interrupted run stops the on-device
+    # recording and deletes its file.
+    target=$(just _android-profile-target {{MODE}} android-trace)
+    source "$target"
+    field() { node -p "require('./$record').$1"; }
+    [[ "{{DURATION}}" =~ ^[1-9][0-9]?$ ]] || { echo "android-trace: DURATION must be 1-99 seconds" >&2; exit 2; }
+    name="launch-$(date -u +%Y%m%dT%H%M%SZ).perfetto-trace"
+    remote="/data/misc/perfetto-traces/$name"
+    tracer=""
+
+    clean_up() {
+      local exit_status=$?
+      trap - EXIT INT TERM
+      [[ -n "$tracer" ]] && adb shell kill "$tracer" >/dev/null 2>&1 || true
+      adb shell rm -f "$remote" >/dev/null 2>&1 || true
+      exit "$exit_status"
+    }
+    trap clean_up EXIT
+    trap 'exit 130' INT TERM
+
+    adb shell am force-stop "$app_id"
+    # --background returns before tracing is live, which would miss the start of the launch.
+    # --background-wait (Android 14, API 34) returns once it is; older devices get a fixed wait.
+    sdk=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
+    if ((sdk >= 34)); then background=--background-wait; else background=--background; fi
+    tracer=$(adb shell perfetto "$background" --txt -o "$remote" -t "{{DURATION}}s" -b 32mb \
+      -a "$app_id" sched freq idle am wm gfx view binder_driver dalvik | tr -d '\r')
+    [[ "$tracer" =~ ^[0-9]+$ ]] || { echo "android-trace: perfetto did not start: $tracer" >&2; exit 1; }
+    [[ "$background" == --background-wait ]] || sleep 2
+    adb shell am start -W -n "$app_id/.MainActivity" | tr -d '\r' | grep -E '^(Status|TotalTime)'
+    # Perfetto writes the file when its duration ends.
+    while adb shell kill -0 "$tracer" 2>/dev/null; do sleep 1; done
+    # perfetto has exited; clean_up must not kill a PID the device may have reused.
+    tracer=""
+    adb pull "$remote" "$profile_dir/$name" >/dev/null
+    ls -1t "$profile_dir"/*.perfetto-trace | tail -n +6 | xargs --no-run-if-empty rm -f
+    echo "trace: $profile_dir/$name ($kind); open it in https://ui.perfetto.dev"
+
+# Check that this worktree's target runs the build of this source; print a file to source
+[private]
+[script('bash')]
+_android-profile-target MODE CALLER:
+    set -euo pipefail
+    # Prints the path of a shell file of values (ANDROID_SERIAL, record, app_id, kind, model,
+    # os, profile_dir), after refusing a stale build or an app that does not match it.
+    refuse() { echo "{{CALLER}}: $1" >&2; exit 1; }
+    [[ -n "${ANDROID_HOME:-}" ]] || refuse "not in the Android shell; run: nix develop .#android -c just {{CALLER}}"
+    [[ -f .android-target/target.env ]] || refuse "this worktree has no target; run: just android-start [serial]"
+    source .android-target/target.env
+    record="{{ANDROID_ARTIFACT_STEM}}{{MODE}}.json"
+    [[ -f "$record" ]] || refuse "no {{MODE}} build; run: just android-build {{MODE}}"
+    field() { node -p "require('./$record').$1"; }
+    [[ "$(field sourceFingerprint)" == "$(just android-source-fingerprint)" ]] ||
+      refuse "the {{MODE}} build is not of this source; run: just android-build {{MODE}} and android-install"
+    [[ "$(adb get-state 2>/dev/null)" == device ]] || refuse "$ANDROID_SERIAL is not ready; run: just android-status"
+    app_id=$(field appId)
+    installed=$(adb shell pm path "$app_id" | tr -d '\r' | sed -n 's/^package://p' | head -n 1)
+    [[ -n "$installed" ]] || refuse "$app_id is not installed; run: just android-install $ANDROID_SERIAL {{MODE}}"
+    [[ "$(adb shell sha256sum "$installed" | cut -d ' ' -f 1)" == "$(field sha256)" ]] ||
+      refuse "the installed $app_id is not this {{MODE}} build; run: just android-install $ANDROID_SERIAL {{MODE}}"
+
+    # Only a release build on a physical device measures the app; anything else is diagnostic.
+    if [[ "$ANDROID_TARGET_KIND" == device && "{{MODE}}" == release ]]; then kind=measurement; else kind=diagnostic; fi
+    profile_dir="$PWD/{{ANDROID_PROFILE_DIR}}"
+    mkdir -p "$profile_dir"
+    env_file="$profile_dir/target.sh"
+    {
+      cat .android-target/target.env
+      printf 'record=%q\n' "$record"
+      printf 'app_id=%q\nkind=%q\nprofile_dir=%q\n' "$app_id" "$kind" "$profile_dir"
+      printf 'model=%q\n' "$(adb shell getprop ro.product.manufacturer | tr -d '\r') $(adb shell getprop ro.product.model | tr -d '\r')"
+      printf 'os=%q\n' "Android $(adb shell getprop ro.build.version.release | tr -d '\r') (API $(adb shell getprop ro.build.version.sdk | tr -d '\r'))"
+    } >"$env_file"
+    echo "$env_file"
+
+
 # Boot this worktree's headless emulator, or select the physical device SERIAL (Android shell)
 [group: 'android']
 android-start SERIAL="":

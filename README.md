@@ -112,6 +112,30 @@ the device reaches whichever port it is reversed to. An edit under `src/` reload
 rebuild. A change to `app.json`, a config plugin, or a dependency with native code changes the native
 project, and needs `android-build` and `android-install` again.
 
+#### Measure launch time
+
+Profiling needs nothing beyond the Android shell, a target from `android-start`, and the build of the current
+source installed on it:
+
+```bash
+nix develop .#android -c just android-profile               # release build, 10 timed launches after 1 warmup
+nix develop .#android -c just android-profile release 20 2  # MODE RUNS WARMUP
+nix develop .#android -c just android-trace                 # one Perfetto trace of a cold launch
+```
+
+`android-profile` cold-launches the app RUNS times and records the time to initial display that the activity
+manager reports. It refuses when the installed APK is not the build of this source. Its report, in
+`.android-target/profile/`, names the device, OS, build mode, revision, workload, warmup, every raw sample and
+the median. A launch that reports no time is a `null` sample, and makes the run fail as inconclusive. A
+report is a `measurement` only for a release build on a physical device; on an emulator or a debug build it
+is a `diagnostic`. Compare two revisions with the same target, mode, runs and warmup. There is no pass or
+fail threshold yet.
+
+To inspect a slow launch, `android-trace` records a bounded Perfetto trace of one cold launch and pulls it
+into the same directory; open it in [ui.perfetto.dev](https://ui.perfetto.dev). Only the five newest traces
+are kept, and an interrupted trace is stopped and deleted on the device. The home screen has no interaction
+yet, so there is no frame-timing workload.
+
 ## Contributing
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Pull requests opened by autonomous
