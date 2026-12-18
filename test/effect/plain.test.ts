@@ -4,10 +4,16 @@ import { Effect } from 'effect';
 const countOpen = (statuses: ReadonlyArray<string>) =>
   Effect.succeed(statuses.filter((status) => status !== 'done').length);
 
-describe('a plain effect', () => {
-  it.effect('counts the issues that are not done', () =>
+describe('countOpen', () => {
+  it.effect('counts only unfinished issues when statuses are mixed', () =>
     Effect.gen(function* () {
-      const open = yield* countOpen(['todo', 'done', 'in_progress']);
+      //* Given
+      const statuses = ['todo', 'done', 'in_progress'];
+
+      //* When
+      const open = yield* countOpen(statuses);
+
+      //* Then
       expect(open).toBe(2);
     }),
   );
