@@ -1,6 +1,6 @@
 ---
 name: "principle-validate-at-edge"
-description: "Validate at the Edge (hard shell, soft core) — every value from outside the app, a response from the Multica API, data read back from the phone's storage, a deep link or a route parameter, is typed unknown until a Schema decodes it, once, at the boundary, into a type the rest of the code trusts; the invariant lives in the Schema, domain functions take the decoded type and never re-check it, malformed input becomes a tagged error at the edge instead of a crash deeper in, conversions such as a timestamp string to a date happen once in the Schema, and checks that need other state stay in the domain. Load when calling the API, reading or writing stored data, handling a deep link or route parameter, declaring a Schema, or reading any value from outside the process"
+description: "Validate at the Edge (hard shell, soft core) — every value from outside the app, a response from the Multica API, data read back from the phone's storage, a deep link or a route parameter, is typed unknown until a Schema decodes it, once, at the boundary, into a type the rest of the code trusts; the invariant lives in the Schema, a constraint between fields is a check on one composite Schema, domain functions take the decoded type and never re-check it, malformed input becomes a tagged error at the edge instead of a crash deeper in, conversions such as a timestamp string to a date happen once in the Schema, and checks that need other state stay in the domain. Load when calling the API, reading or writing stored data, handling a deep link or route parameter, declaring a Schema, or reading any value from outside the process"
 type: "principle"
 scope: "global"
 ---
@@ -17,6 +17,8 @@ re-checks. The boundary is the hard shell; the domain is the soft core. Concrete
 - An invariant is established in the `Schema` that decodes the value, with a check or a brand, not in a
   standalone guard and not in a screen. That is the one place the invariant lives, and every entry point
   decodes through it.
+- A constraint between two fields is an invariant of the pair, so the pair is one `Schema` with one check, and
+  the code past the edge takes the pair as one type. It is never a comparison in the one function that needed it.
 - The API client decodes every response before returning it, and the storage service decodes every value it
   reads back. Data stored by an older build of the app is as untrusted as a response from the server.
 - Domain functions and screens take the decoded types, never the raw payload or a raw `string` id.
@@ -67,7 +69,44 @@ const loadIssue = (id: IssueId) =>
   });
 ```
 
-2. **A response is decoded by the client, once**
+2. **Cross-field constraints belong to a composite type**
+   A relationship between two fields is an invariant of the pair, so the pair is the type.
+
+```ts
+// ❌ Bad — each date decodes on its own, and the one function that needed the order checks it.
+// The activity export did not: a shared link with the dates swapped asked the API for an inverted
+// range, and the user got an empty file with no reason given.
+const activityRoute = (params: { from: unknown; to: unknown }) =>
+  Effect.gen(function* () {
+    const from = yield* Schema.decodeUnknownEffect(Schema.DateFromString)(params.from);
+    const to = yield* Schema.decodeUnknownEffect(Schema.DateFromString)(params.to);
+    if (from.getTime() > to.getTime()) {
+      return yield* new InvalidActivityLink({ reason: "range" });
+    }
+    return yield* loadActivity(from, to);
+  });
+```
+
+```ts
+// ✅ Good — the range is one type and the order is its invariant, checked where it is decoded.
+// Every function that takes a DateRange, the export included, holds a range that is in order.
+const DateRange = Schema.Struct({ from: Schema.DateFromString, to: Schema.DateFromString })
+  .check(
+    Schema.makeFilter(({ from, to }) => from.getTime() <= to.getTime(), {
+      expected: "a range whose `from` is not after its `to`",
+    }),
+  )
+  .pipe(Schema.brand("DateRange"));
+type DateRange = typeof DateRange.Type;
+
+const activityRoute = (params: unknown) =>
+  Schema.decodeUnknownEffect(DateRange)(params).pipe(
+    Effect.mapError((cause) => new InvalidActivityLink({ cause })),
+    Effect.flatMap(loadActivity),
+  );
+```
+
+3. **A response is decoded by the client, once**
    A response checked wherever it is consumed is a response that is eventually consumed somewhere new.
 
 ```ts
@@ -94,7 +133,7 @@ const listIssues = (http: Http) =>
   );
 ```
 
-3. **Stored data degrades; it does not take the app down**
+4. **Stored data degrades; it does not take the app down**
    What the phone kept may have been written by an older build, or cut short when the app was killed.
 
 ```ts
@@ -153,6 +192,8 @@ Before committing code, verify:
 - [ ] Every response from the Multica API is decoded with a `Schema` in the client, before it is returned
 - [ ] Every value read back from the phone's storage is decoded with a `Schema` by the code that reads it
 - [ ] Every invariant is a check or brand in a `Schema`, not a guard in a screen or a standalone helper
+- [ ] A constraint between fields is a check on one composite `Schema`, not a comparison in a function that
+      needed it
 - [ ] Route parameters and deep links are decoded into domain types; domain functions never take the raw input
 - [ ] Undecoded input is typed `unknown`; no `as` or unchecked interface stands in for decoding
 - [ ] Malformed input fails with a tagged error at the edge, never an `undefined` read further in
@@ -168,4 +209,6 @@ Before committing code, verify:
 ## External References
 
 - [Parse, Don't Validate](https://lexi-lambda.github.io/blog/2019/11/05/parse-don-t-validate/)
+- [Using Types To Guarantee Domain Invariants](https://lpalmieri.com/posts/2020-12-11-zero-to-production-6-domain-modelling/)
+- [Architecture Patterns with Python (O'Reilly)](https://www.oreilly.com/library/view/architecture-patterns-with/9781492052197/)
 - [Effect Schema documentation](https://effect.website/docs/schema/introduction/)
