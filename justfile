@@ -91,6 +91,17 @@ test-mobile *EXTRA_FLAGS:
     # A filter can skip every test and still exit 0; a run that executed no test is not a pass.
     node -e 'const r = require("./.expo/test-mobile-results.json"); if (r.numPassedTests + r.numFailedTests === 0) { console.error("test-mobile: no test ran"); process.exit(1); }'
 
+# Report which source mutations no test catches, report-only (stryker run; --force for a full run)
+[group: 'test']
+test-mutation *EXTRA_FLAGS:
+    pnpm exec stryker run {{EXTRA_FLAGS}}
+
+# List the mutants no test killed in the last mutation report, only in FILES when given
+[group: 'test']
+[positional-arguments]
+test-mutation-survivors *FILES:
+    @node -e 'const r = require("./.expo/mutation/report.json"); const only = process.argv.slice(1); for (const [f, { mutants }] of Object.entries(r.files)) if (only.length === 0 || only.includes(f)) for (const m of mutants) if (m.status === "Survived") console.log(`${f}:${m.location.start.line} ${m.mutatorName} ${m.replacement ?? ""}`)' -- "$@"
+
 # Run the gates and both suites on every save, or once with --once
 [group: 'test']
 mobile-loop *FLAGS:
