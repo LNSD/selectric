@@ -1,7 +1,6 @@
 ### Project specific
 .direnv
 .env
-.envrc
 
 ### IDEs and Editors
 .idea/

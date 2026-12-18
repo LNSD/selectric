@@ -64,8 +64,9 @@ Testing default: run tests only after `/code-format` and `/code-check` are green
 
 ## Workspace
 
-One Expo app at the repository root, managed with pnpm; the version is pinned in `package.json`'s
-`packageManager`. Routes live in `src/app/` (expo-router); other code lives in modules, each a top-level
+One Expo app at the repository root, managed with pnpm. The Nix flake (`flake.nix`, `flake.lock`) is the only
+source of the toolchain: node, pnpm, just, uv, gitlint and pre-commit, locally and in CI. Run every command
+in its dev shell, as `nix develop -c just <recipe>`, unless your shell already has it loaded through direnv. Routes live in `src/app/` (expo-router); other code lives in modules, each a top-level
 directory under `src/` named after its concern. Tests sit beside the code as `*.test.ts`, or under `test/`.
 Biome formats and lints, `tsc` type-checks, and Vitest runs the tests.
 

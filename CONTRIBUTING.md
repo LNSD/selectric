@@ -34,7 +34,7 @@ reviewed the change and stand behind it.
 
 ## Making the Change
 
-Follow [`AGENTS.md`](AGENTS.md): it names the code rules a change must follow, and the gates it must pass
+The tools come from the Nix flake: run the commands below inside `nix develop`, or through direnv. Follow [`AGENTS.md`](AGENTS.md): it names the code rules a change must follow, and the gates it must pass
 before you push — `just fmt`, `just check`, `just lint`, `just test` and, for documents and
 skills, `just check-docs`. A pull request that fails CI is not reviewed until it passes.
 
