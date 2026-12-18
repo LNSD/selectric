@@ -119,6 +119,10 @@ Use the relevant skill before running covered operations:
 | Check a document against the doc rules | `/docs-rules-check` |
 | Write or change a spec in `docs/__meta__/` | `/docs-rules-creator` |
 | Write or check an agent skill | `/skills-check` |
+| Diagnose the Android toolchain, start or stop the Android target | `/android-target` |
+| Build and install the Android app, edit with Metro | `/android-build` |
+| Run a journey on the Android target | `/android-test` |
+| Time or trace the Android cold launch | `/android-profile` |
 | Commit message help | `/commit` |
 
 Only run direct `pnpm`, `just`, or tool-specific commands when no skill covers the operation, or when the skill explicitly instructs you to run that command.
