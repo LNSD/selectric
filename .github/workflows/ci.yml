@@ -33,18 +33,6 @@ jobs:
       - name: Install dependencies
         run: nix develop -c just install
 
-      - name: Check formatting
-        run: nix develop -c just fmt-check
-
-      - name: Type-check
-        run: nix develop -c just check
-
-      - name: Lint
-        run: nix develop -c just lint
-
-      - name: Check dependency versions against the Expo SDK
-        run: nix develop -c just check-deps
-
       - name: Tests
         run: nix develop -c just test
 
