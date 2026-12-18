@@ -6,7 +6,7 @@ allowed-tools: Bash(just test:*) Bash(just test-mobile:*) Bash(just mobile-loop:
 
 # Code Testing Skill
 
-Runs project tests with Vitest through `just test` (the `logic` project); Effect code is tested with `@effect/vitest` (`it.effect`).
+Runs project tests with Vitest through `just test` (the `logic` project).
 `just test` passes its arguments to `vitest run`: file paths or directories narrow the run, and `-t <pattern>`
 filters by test name.
 
@@ -35,26 +35,16 @@ renderer only: report device behavior as unverified, or verify it with `/android
 ## Choosing the Kind of Test
 
 Before writing a test, pick every row whose **what changed** describes part of the change, and write a test of
-each kind. Technique detail lives in [references/](references/README.md); the table stays the router.
+each kind. Load the rule for that kind through `/code-rules` before writing the test; `tests-organization`
+decides where the test lives and how a dependency is replaced.
 
-| What changed                                                | Kind of test             | Where                            | Run                       |
-|-------------------------------------------------------------|--------------------------|----------------------------------|---------------------------|
-| Effect logic: a service, layer, error or pure function      | [Effect test](references/effect.md), `it.effect` | beside the code, or under `test/` | `just test <path>`        |
-| A Schema, a decoder or encoder, or a pure function with an invariant | [Property test](references/property.md), `it.prop` | beside the code, or under `test/` | `just test <path>` |
-| What a screen shows or how it responds                      | [Screen test](references/screen.md), `renderApp` | `test/mobile/`                   | `just test-mobile <file>` |
-| Behaviour only a device can show: launch, native modules, offline | Device journey     | `test/android/`                  | `/android-test`           |
-| Launch time or frame timing                                 | Profile run              | none; a measurement, not a test  | `/android-profile`        |
-
-What each kind proves, and what it cannot:
-
-- **Effect test**: a logic branch, decoding or error mapping is right; it renders nothing and says nothing about a screen.
-- **Property test**: a stated property holds for every input generated from a Schema, not only the examples an
-  author thought of; it needs a property that can be stated.
-- **Screen integration test**: the real routes and providers show and react as expected in a test renderer; it says
-  nothing about the device, native modules or timing.
-- **Device journey**: the installed build behaves on a real Android target; it says nothing about which logic
-  branch ran, and a failure rarely names the cause.
-- **Profile run**: how long launch or a frame takes on one device and build mode; it proves no behaviour.
+| What changed                                                         | Kind of test     | Rule                                   | Run                       |
+|----------------------------------------------------------------------|------------------|----------------------------------------|---------------------------|
+| Effect logic: a service, layer, error or pure function               | Effect test      | `tests-functions`, `tests-assertions`  | `just test <path>`        |
+| A Schema, a decoder or encoder, or a pure function with an invariant | Property test    | `tests-properties`; [reading a failure](references/property.md) | `just test <path>` |
+| What a screen shows or how it responds                               | Screen test      | `tests-screens`                        | `just test-mobile <file>` |
+| Behaviour only a device can show: launch, native modules, offline    | Device journey   | `tests-organization`                   | `/android-test`           |
+| Launch time or frame timing                                          | Profile run      | none; a measurement, not a test        | `/android-profile`        |
 
 ## Scope Selection
 

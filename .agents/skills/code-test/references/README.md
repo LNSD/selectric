@@ -1,7 +1,5 @@
 # code-test references
 
-Technique detail for the kinds of test that `/code-test` routes to. The entry's table chooses the kind of test;
-a file here says how to write that kind well, with an example that runs in CI.
-
-Each file covers one technique and is linked from the **Kind of test** cell of the row it serves. A row links only to a file that
-exists.
+A file here holds a procedure that `/code-test` runs, such as reading a failure, and is linked from the row of
+the entry's table it serves. It never states a convention for how a test is written: those are code rules in
+`docs/code/`, which the table names and `/code-rules` loads.
