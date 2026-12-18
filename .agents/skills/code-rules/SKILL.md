@@ -2,12 +2,12 @@
 name: code-rules
 description: Load the repository's code rules that apply to the work at hand, from docs/code/, reading their frontmatter first and only the ones whose triggers match. Use before planning or writing code, or when asked about the repository's conventions, standards, or design principles. Not for checking finished code; see /code-rules-check
 compatibility: Reads files only. Requires the code rules to be kept as Markdown documents in docs/code/ with name and description frontmatter
-allowed-tools: Bash(grep *) Bash(ls docs/*)
+allowed-tools: Bash(grep *) Read
 ---
 
 # Code Rules
 
-A repository that uses Lorecraft keeps its code rules (also called code rules), the conventions for how its code
+A repository that uses Lorecraft keeps its code rules, the conventions for how its code
 is written, as a corpus in `docs/code/`, one convention or topic per code rule. This skill loads only their frontmatter, and you
 choose what to read from it. Selecting well is the whole job: read what the task needs, nothing more.
 
@@ -27,7 +27,7 @@ a code rule does: it states how the code is built. List them too, and treat only
 `accepted` as binding:
 
 ```bash
-grep -m 4 -E '^(description|status):' docs/arch/adr-*.md
+grep -r -m 2 -E '^(description|status):' --include='adr-*.md' docs/arch/
 ```
 
 Each `description` says what its document covers and, where the corpus spec asks for one, a trigger
@@ -41,10 +41,8 @@ Match the task against the trigger clauses, then:
 
 - **Take the most specific match, then load its base chain.** For every hyphen-prefix ancestor of the matched
   filename, read the corresponding existing `.md` document in `docs/code/`, broadest first. For example, a
-  match to [`python-typing-cast`](https://github.com/LNSD/lorecraft/blob/main/docs/code/python-typing-cast.md)
-  loads the existing [`python-typing`](https://github.com/LNSD/lorecraft/blob/main/docs/code/python-typing.md)
-  ancestor; the `python` ancestor is absent in this corpus. Skip a missing intermediate name and continue with
-  any more specific existing ancestor. The matched document and its base chain count as one selection.
+  match to `ts-effect-schema-decode` loads `ts-effect-schema` first. Skip missing ancestors such as
+  `ts` and `ts-effect`. The matched document and its base chain count as one selection.
 - **Expect two to four selections.** One is common. A selection includes its matched document and its base
   chain. More than four means the task is unscoped, or you are matching topics instead of triggers.
 - **Break ties by specificity**: a document scoped to the package or directory being changed over a global
@@ -56,8 +54,8 @@ already in context.
 
 ## 3. Code rules that apply to all design work
 
-Some code rules — design principles, usually a `principle-*` group — govern every change, so no task will match
-their triggers. Treat their catalog `description`s as the principles themselves and design against every one. Read
+The `principle-*` code rules govern every change, even when no trigger matches.
+Treat their catalog `description`s as the principles themselves and design against every one. Read
 a full principle document only to argue one: to justify a decision, settle a disagreement, or cite it in a
 review. Asked for the principles, read them all and summarise.
 
