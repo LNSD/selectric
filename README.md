@@ -58,6 +58,21 @@ Native, and diagnoses KVM access, hardware virtualization, disk space and ADB au
 remedy. It changes nothing on the host. A missing emulator or device is reported, not failed: a build needs
 neither, and a physical device needs no KVM.
 
+Each worktree owns one Android target, so two worktrees can run side by side:
+
+```bash
+nix develop .#android -c just android-start           # boot this worktree's headless emulator
+nix develop .#android -c just android-start <serial>  # or select an authorized physical test device
+nix develop .#android -c just android-status          # ADB state and boot readiness
+nix develop .#android -c just android-stop            # stop the emulator, or release the device
+```
+
+The emulator needs KVM; a physical device does not. Each worktree gets its own AVD data, emulator and Metro
+ports, logs and run directory under `.android-target/`, and `.android-target/target.env` publishes them, with
+the selected `ANDROID_SERIAL`, for install and test commands. Stopping never stops the shared ADB server,
+never wipes a physical device and never touches another worktree's emulator. `ANDROID_BOOT_TIMEOUT` (seconds,
+default 300) bounds the wait for boot.
+
 ## Contributing
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Pull requests opened by autonomous

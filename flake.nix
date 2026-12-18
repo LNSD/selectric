@@ -77,6 +77,8 @@
             android.androidsdk
             jdk
             pkgs.maestro
+            # flock and setsid for `just android-start`.
+            pkgs.util-linux
           ];
 
           # The SDK sits read-only in the Nix store. Gradle, the emulator and ADB keep
