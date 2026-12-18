@@ -6,16 +6,16 @@
 
 **A mobile client for [Multica](https://github.com/multica-ai/multica), the AI agent work-management platform.**
 
-[Explore the docs](docs/README.md) · [Report Bug](https://github.com/LNSD/selectric/issues/new?labels=bug) · [Request Feature](https://github.com/LNSD/selectric/issues/new?labels=enhancement)
+[Explore the docs](docs/README.md) · [Report Bug](https://github.com/LNSD/selectrica/issues/new?labels=bug) · [Request Feature](https://github.com/LNSD/selectrica/issues/new?labels=enhancement)
 
 </div>
 
-Selectric (the project's codename) is an Expo app, written in TypeScript with React Native and expo-router. It talks to a
+Selectrica (the project's codename) is an Expo app, written in TypeScript with React Native and expo-router. It talks to a
 Multica server over the same HTTP API the `multica` CLI uses, through a client written with
 [Effect](https://effect.website).
 
 > [!NOTE]
-> Selectric is at the design stage: the app is a runnable skeleton with no features yet. The requirements and
+> Selectrica is at the design stage: the app is a runnable skeleton with no features yet. The requirements and
 > the decisions it is built to are recorded in [`docs/arch/`](docs/arch/) as they are made.
 
 ## Development

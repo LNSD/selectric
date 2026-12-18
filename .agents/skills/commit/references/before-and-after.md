@@ -4,7 +4,7 @@ Referenced from [SKILL.md](SKILL.md) section *Before and After*. Same distinctio
 *before* line names what was edited, the *after* line names what changed for the project and for the
 people and agents using it.
 
-The examples are illustrative: they show the shape of a good message in selectric's subject matter, not
+The examples are illustrative: they show the shape of a good message in selectrica's subject matter, not
 commits that exist in its history or features it has.
 
 ## A whole message, from the user's seat

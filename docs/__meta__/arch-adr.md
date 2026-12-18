@@ -17,8 +17,8 @@ follows from it. It answers a PRD's requirements when there is one, and cites th
 deliberately flexible: a short record of one choice and a full design document are both ADRs, and the sections
 beyond the three below are the writer's.
 
-The examples in this spec are illustrative: they show the shape of a document in selectric's subject matter, and
-state no requirement or decision selectric has made.
+The examples in this spec are illustrative: they show the shape of a document in selectrica's subject matter, and
+state no requirement or decision selectrica has made.
 
 ## 1. Naming
 
