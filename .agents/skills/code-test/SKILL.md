@@ -33,6 +33,7 @@ each kind. Technique detail lives in [references/](references/README.md); the ta
 | What changed                                                | Kind of test             | Where                            | Run                       |
 |-------------------------------------------------------------|--------------------------|----------------------------------|---------------------------|
 | Effect logic: a service, layer, error or pure function      | Effect test, `it.effect` | beside the code, or under `test/` | `just test <path>`        |
+| A Schema, a decoder or encoder, or a pure function with an invariant | [Property test](references/property.md), `it.prop` | beside the code, or under `test/` | `just test <path>` |
 | What a screen shows or how it responds                      | Screen integration test  | `test/mobile/`                   | `just test-mobile <file>` |
 | Behaviour only a device can show: launch, native modules, offline | Device journey     | `test/android/`                  | `/android-test`           |
 | Launch time or frame timing                                 | Profile run              | none; a measurement, not a test  | `/android-profile`        |
@@ -40,6 +41,8 @@ each kind. Technique detail lives in [references/](references/README.md); the ta
 What each kind proves, and what it cannot:
 
 - **Effect test**: a logic branch, decoding or error mapping is right; it renders nothing and says nothing about a screen.
+- **Property test**: a stated property holds for every input generated from a Schema, not only the examples an
+  author thought of; it needs a property that can be stated.
 - **Screen integration test**: the real routes and providers show and react as expected in a test renderer; it says
   nothing about the device, native modules or timing.
 - **Device journey**: the installed build behaves on a real Android target; it says nothing about which logic
