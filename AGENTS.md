@@ -201,6 +201,10 @@ Do not run tests before the type-check and lint are clean. Do not broaden test o
 
 ## Coding Principles
 
+**Make invalid states unrepresentable.** Encode invariants in the type system to enforce them at
+compile time. Use runtime checks for facts the compiler cannot verify, such as whether
+external input is valid. Capture those guarantees in the resulting types so callers can rely on them.
+
 The `principle-*` documents are the design rules. Their `/code-rules` catalog descriptions state each rule in
 full, so loading the catalog gives you all of them; read a full document when you need its examples or its
 Pragmatism Caveat to argue a decision.
