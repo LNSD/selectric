@@ -37,13 +37,23 @@ The corpus in `docs/code/` is **the code rules**, also called the code guideline
 
 ### Code Rules Describe This Codebase
 
-Code rules describe conventions that **exist in `src/`**, not conventions imported from other ecosystems or aspirational ones.
+Code rules describe conventions that **exist in this repository's code**, not conventions imported from other ecosystems or aspirational ones. The code that demonstrates a convention is the code the rule governs: `src/` for a rule about app code, `test/` for a rule about tests.
 
 - Before writing a rule, find the code that already demonstrates it — then write the example from scratch, without citing that code ([§6](#6-content-guidelines))
 - Do not document tooling the repository does not use
 - If a code rule proposes a new convention, apply it to the code in the same change
 
 The demonstrator is a check the **author** performs, not a citation the **doc** carries. A convention nothing demonstrates is not a convention this repository has; a doc that proves it by quoting a module has merely made a copy that will drift.
+
+### Exception: A Rule for Code About to Be Written
+
+A rule may state a convention that no code demonstrates yet when the code it governs is about to be written and the rule is needed so that its first use follows it. This is the exception, not a second way to write rules:
+
+- Where code can demonstrate the convention in the same change, it does, and the exception does not apply
+- The rule is written like any other: imperative present, fabricated examples, a checklist. Its prose does not say it is speculative; status stays out of rules
+- It is authoritative from the day it merges. The first code it governs follows it, or changes the rule in the same pull request
+- The pull request that adds it says which conventions nothing demonstrates yet, and why the rule cannot wait
+- It still does not document tooling the repository does not use
 
 ### One Document, One Responsibility
 
@@ -563,7 +573,7 @@ to prevent, and it is at its strongest when it names the cost concretely — "th
 response with no body and no test noticed" teaches more than a bare `foo`. Invent
 the war story if you must, but keep it specific: the point is the failure mode, not the provenance.
 
-**A convention must still exist in `src/` to be documented** ([§1](#1-core-principles)) — that
+**A convention must still exist in the code it governs to be documented** ([§1](#code-rules-describe-this-codebase), with [one exception](#exception-a-rule-for-code-about-to-be-written)) — that
 requirement is unchanged, and it is on the _author_ to have verified it. What changed is that the doc
 no longer proves it by quoting a file, because that proof expires.
 
@@ -591,7 +601,7 @@ must contain is governed above: the failure mode and what it cost, never where t
 - Label every example `// ✅ Good —`, `// ❌ Bad —`, or `// 🔶 Acceptable —`
 - Include code snippets showing correct and incorrect usage, in TypeScript
 - Fabricate every example: the least invented code that carries the convention
-- Verify a real module demonstrates the convention before documenting it — then write the example from scratch
+- Verify the code the rule governs demonstrates the convention before documenting it, or that the rule meets [the exception](#exception-a-rule-for-code-about-to-be-written), then write the example from scratch
 - Name path patterns (`src/<module>/`, `*.test.ts`) where the convention is about layout
 - Use consistent terminology throughout
 - Include a verification checklist at the end
@@ -604,7 +614,7 @@ must contain is governed above: the failure mode and what it cost, never where t
 - Restate a single module's contract (document it in that module instead)
 - Cite a module in an example, or point at one in prose as evidence (it is a copy, and it drifts on the next rename)
 - Transcribe real code into an example, verbatim or lightly edited
-- Document a convention no module in `src/` demonstrates (a convention nothing demonstrates is not one)
+- Document a convention no code demonstrates (a convention nothing demonstrates is not one), outside [the exception for code about to be written](#exception-a-rule-for-code-about-to-be-written)
 - File a code rule under a prefix whose subject it is not
 - Cover more than one responsibility in a doc, or add a doc that only routes to its siblings
 - Narrate a migration, or argue the case for a decision already made
@@ -612,7 +622,7 @@ must contain is governed above: the failure mode and what it cost, never where t
 - Inventory every site a rule applies to (show one fabricated example instead)
 - Include project-specific business logic
 - Hardcode paths that may change frequently
-- Add speculative or planned rules
+- Add speculative or planned rules, except [for code about to be written](#exception-a-rule-for-code-about-to-be-written)
 - Document tooling the project does not use
 - Use vague descriptions ("various", "multiple", "etc.")
 - Leave optional sections empty (omit them instead)
@@ -726,7 +736,7 @@ Before committing a code rule:
 
 ### Content
 
-- [ ] Every convention documented is demonstrated by code in `src/` (the author checked; the doc does not cite it)
+- [ ] Every convention documented is demonstrated by the code it governs, in `src/` or `test/` (the author checked; the doc does not cite it), or meets [the exception for code about to be written](#exception-a-rule-for-code-about-to-be-written) and the pull request names it
 - [ ] Code examples are TypeScript and type-check under `tsc` and pass Biome
 - [ ] Every example is fabricated — no example cites a module, and no prose points at one as evidence
 - [ ] Every example is labelled `// ✅ Good —`, `// ❌ Bad —`, or `// 🔶 Acceptable —`, with the reason after the dash
