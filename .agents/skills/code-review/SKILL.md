@@ -27,10 +27,9 @@ Please review this code change and provide feedback on:
 
 Review for security vulnerabilities:
 - Exposed secrets or credentials
-- Input validation: a server response, a deep link or stored data is untrusted, and is decoded with an Effect `Schema` at the edge, never cast with `as`
 - A token or credential kept outside secure storage, written to a log, or sent to a host other than the configured Multica server
 - A type escape (`any`, `as`, `@ts-expect-error`, a non-null `!`) that hides an unchecked value
-- For code on a trust boundary (an HTTP response, a deep link, persisted state), verify compliance with the boundary and security rules in `docs/code/`
+- For code on a trust boundary (an HTTP response, a deep link, persisted state), check it against the boundary rules that `/code-rules` selects
 
 ### 2. Principles Violations
 
@@ -48,16 +47,15 @@ Look for common programming errors such as:
 - Incorrect conditionals
 - Use of wrong variable when multiple variables of same type are in scope
 - `min` vs `max`, `first` vs `last`, flipped ordering
-- Iterating over hashmap/hashset in order-sensitive operations
+- A floating promise or an Effect that is built but never run
+- A `switch` over a union that silently ignores a new member
 
-### 4. Panic Branches
+### 4. Unchecked Failures
 
-Identify panic branches that cannot be locally proven to be unreachable:
-- `unwrap` or `expect` calls
-- Indexing operations
-- Panicking operations on external data
-
-**Note**: This overlaps with the error handling rules in `docs/code/`. Verify compliance with the project's error handling standards.
+Identify failure paths that cannot be locally proven to be unreachable:
+- A thrown exception, a `throw` inside an Effect, or a call to a library that throws, outside the error channel that `principle-least-surprise` requires (see `/code-rules`)
+- A non-null `!` or an index into an array or record whose element may be absent
+- A failure on external data; decoding it is owned by the boundary rules that `/code-rules` selects
 
 ### 5. Backwards Compatibility
 
@@ -162,7 +160,7 @@ Always run the pattern violation review (section 6) as part of every code review
 Sections are ordered by priority — review from top to bottom:
 1. **Security concerns** (§1, highest priority)
 2. **Principles violations** (§2)
-3. **Potential bugs** and **panic branches** (§3–4)
+3. **Potential bugs** and **unchecked failures** (§3–4)
 4. **Backwards compatibility** (§5)
 5. **Code rule violations** (§6)
 6. **Testing** (§7)
