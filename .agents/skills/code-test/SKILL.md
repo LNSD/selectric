@@ -1,7 +1,7 @@
 ---
 name: code-test
 description: Choose the kind of test a change needs before writing one, then run targeted tests with Vitest after format, type-check and lint are green. Defaults to the tests of the edited module; escalates to the whole suite only on explicit signals.
-allowed-tools: Bash(just test:*) Bash(just test-mobile:*) Bash(just mobile-loop:*)
+allowed-tools: Bash(just test:*) Bash(just test-mobile:*) Bash(just mobile-loop:*) Bash(just test-mutation:*) Bash(just test-mutation-survivors:*)
 ---
 
 # Code Testing Skill
@@ -78,6 +78,20 @@ If none fire, the change is internal — the edited module's tests are enough.
 | `just test src/<module>`         | Default. The tests of one module.                             |
 | `just test <file> -t '<name>'`   | One test, by file and name.                                   |
 | `just test`                      | The Vitest suite. Reserve for escalations and pre-PR sweeps.   |
+
+## Mutation testing
+
+After the tests for a change pass, run `just test-mutation` to check that they kill the mutants in the new code.
+It mutates `src/**`, runs both Vitest projects against each mutant and is report-only: it fails only when
+Stryker fails or no test ran. Incremental mode reuses the results of mutants whose code and tests did not
+change, from `.expo/mutation/incremental.json`; `just test-mutation --force` runs every mutant.
+
+The JSON report at `.expo/mutation/report.json` is the contract; `.expo/mutation/report.html` is for people.
+To list the survivors, in the files a change touched or in every file without arguments, run
+`just test-mutation-survivors src/<changed-file> ...`.
+
+Kill a survivor in the new code with a new or stronger test of the kind the table above picks. A survivor in a
+`StyleSheet` literal is expected: behaviour tests cannot observe it. Leave it.
 
 ## Anti-patterns
 

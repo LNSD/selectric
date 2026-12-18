@@ -193,6 +193,7 @@ Use these gates before considering work complete:
 | Check | `/code-check` after formatting; type errors must be fixed |
 | Lint | `/code-check` lint path; findings must be fixed |
 | Tests | `/code-test` after checks are green; default to the edited module |
+| Mutation | `just test-mutation` after the tests for a change pass; report-only, read the survivors in the changed files (`/code-test`) |
 | Rules | `/code-rules-check` after tests pass; every violation fixed or justified |
 | Docs write | `/docs-rules` before writing or editing anything under `docs/` |
 | Docs rules | `/docs-rules-check` after editing anything under `docs/`; `lorecraft check` decides the mechanical rules |

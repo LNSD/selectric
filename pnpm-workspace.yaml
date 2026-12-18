@@ -2,3 +2,11 @@
 # ships prebuilt binaries as optional packages, so its build script is refused.
 allowBuilds:
   '@parcel/watcher': false
+# StrykerJS 10.2.0 is the first release that supports Vitest 5, and is newer than pnpm's minimum
+# release age.
+minimumReleaseAgeExclude:
+  - '@stryker-mutator/api@10.2.0'
+  - '@stryker-mutator/core@10.2.0'
+  - '@stryker-mutator/instrumenter@10.2.0'
+  - '@stryker-mutator/util@10.2.0'
+  - '@stryker-mutator/vitest-runner@10.2.0'

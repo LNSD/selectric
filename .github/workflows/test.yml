@@ -1,0 +1,50 @@
+name: test
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  # Report-only: not a required check, and Stryker breaks no build (thresholds.break is null).
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+
+      # Each run saves a new entry; the latest one seeds the next run's incremental mode.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .expo/mutation/incremental.json
+          key: mutation-incremental-${{ github.run_id }}
+          restore-keys: mutation-incremental-
+
+      - name: Install dependencies
+        run: nix develop -c just install
+
+      - name: Mutation testing
+        shell: bash
+        run: |
+          nix develop -c just test-mutation | tee mutation.log
+          { echo '## Mutation score'; echo '```'; grep '|' mutation.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: mutation-report
+          include-hidden-files: true
+          path: |
+            .expo/mutation/report.json
+            .expo/mutation/report.html
