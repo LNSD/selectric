@@ -1,0 +1,39 @@
+# Proves the pull request's own commits follow CONTRIBUTING.md.
+#
+# - message: every commit in the pull request's range passes gitlint.
+#
+# Pull requests only: the squash merge rewrites the message that lands on main.
+name: commits
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  message:
+    # Renovate writes its own messages, without a sign-off. A skipped job passes the required check.
+    # Both conditions must hold, so a person cannot skip the check by naming a branch `renovate/*`.
+    if: >-
+      !(startsWith(github.head_ref, 'renovate/')
+      && github.event.pull_request.user.login == 'renovate[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # gitlint needs the base commit to check the pull request's range.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+
+      - name: Check commit messages
+        run: >-
+          nix develop -c just check-commit-msg
+          "${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
