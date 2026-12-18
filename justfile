@@ -308,6 +308,302 @@ android-doctor:
     [[ "$toolchain_ok" == 1 ]]
 
 
+# Boot this worktree's headless emulator, or select the physical device SERIAL (Android shell)
+[group: 'android']
+android-start SERIAL="":
+    @just _android-target start {{SERIAL}}
+
+# Report this worktree's target, its ADB state and boot readiness (Android shell)
+[group: 'android']
+android-status:
+    @just _android-target status
+
+# Stop this worktree's emulator, or release its physical device, and free its ports (Android shell)
+[group: 'android']
+android-stop:
+    @just _android-target stop
+
+# The target lifecycle behind android-start, android-status and android-stop.
+[private]
+_android-target ACTION SERIAL="":
+    #!/usr/bin/env bash
+    # Each worktree owns one Android target. Its state lives in .android-target/ at the
+    # worktree root, and target.env there is the contract for install and test commands.
+    # It exports each value, so `source .android-target/target.env` is all a consumer needs:
+    #
+    #   ANDROID_SERIAL         the ADB serial; adb itself honours it, so `adb install` needs no -s
+    #   ANDROID_TARGET_KIND    emulator (owned by this worktree) or device (only selected)
+    #   ANDROID_EMULATOR_PORT  the emulator console port; ADB is on the next port (emulator only)
+    #   ANDROID_EMULATOR_PID   the emulator process this worktree started (emulator only)
+    #   RCT_METRO_PORT         the Metro port reserved for this worktree
+    #   ANDROID_AVD_HOME       this worktree's writable AVD data (emulator only)
+    #   ANDROID_TARGET_DIR, ANDROID_LOG_DIR, ANDROID_RUN_DIR  state, logs, per-run scratch
+    #
+    # Ports are reserved across worktrees by atomic mkdir under a lock directory shared by
+    # every worktree of this user. The shared ADB server is never stopped, a physical
+    # device is never wiped, and stop only kills the emulator whose PID this worktree recorded.
+    set -euo pipefail
+
+    ACTION={{quote(ACTION)}}
+    SERIAL={{quote(SERIAL)}}
+    TARGET_DIR="$PWD/.android-target"
+    TARGET_ENV="$TARGET_DIR/target.env"
+    LOG_DIR="$TARGET_DIR/logs"
+    RUN_DIR="$TARGET_DIR/run"
+    AVD_HOME="$TARGET_DIR/avd"
+    AVD_NAME=selectrica
+    LOCK_ROOT="${XDG_RUNTIME_DIR:-/tmp}/selectrica-android-ports"
+    BOOT_TIMEOUT=${ANDROID_BOOT_TIMEOUT:-300}
+
+    die() {
+      printf 'android-%s: %s\n' "$ACTION" "$1" >&2
+      shift
+      for remedy in "$@"; do printf '  -> %s\n' "$remedy" >&2; done
+      exit 1
+    }
+
+    if [[ -z "${ANDROID_HOME:-}" ]]; then
+      die "ANDROID_HOME is unset: not in the Android shell" "run: nix develop .#android -c just android-$ACTION"
+    fi
+
+    # The ADB state of one serial: device, unauthorized, offline, or absent.
+    adb_state() {
+      adb devices | awk -v s="$1" '$1 == s { print $2; found = 1 } END { if (!found) print "absent" }'
+    }
+
+    is_alive() { [[ -n "$1" ]] && kill -0 "$1" 2>/dev/null; }
+
+    # A successful connect means something already listens on the port.
+    port_is_free() { ! (: </dev/tcp/127.0.0.1/"$1") 2>/dev/null; }
+
+    # Reserves a port for this worktree. A lock is live while its owner's target.env lists the
+    # port under a port key, or while the start that took it still runs (the pid file holds that
+    # start's PID, so it only covers a start in progress). Any other lock is stale and taken over.
+    reserve_port() {
+      local port=$1 lock="$LOCK_ROOT/$1" owner pid
+      mkdir -p "$LOCK_ROOT"
+      # One reservation at a time across worktrees, so that no other start sees a lock
+      # half-written, or takes over a stale lock at the same moment. This runs in the
+      # $(...) subshell of reserve_free_port, so the mutex is released when it returns.
+      exec 9>"$LOCK_ROOT/.mutex"
+      flock 9
+      if ! mkdir "$lock" 2>/dev/null; then
+        owner=$(cat "$lock/owner" 2>/dev/null || true)
+        pid=$(cat "$lock/pid" 2>/dev/null || true)
+        if is_alive "$pid" || grep -Eqs "^export (ANDROID_EMULATOR_PORT|RCT_METRO_PORT)=$port\$" "$owner/.android-target/target.env"; then
+          return 1
+        fi
+        rm -rf "$lock"
+        mkdir "$lock" 2>/dev/null || return 1
+      fi
+      printf '%s\n' "$PWD" >"$lock/owner"
+      printf '%s\n' "$$" >"$lock/pid"
+      echo "$port" >>"$RUN_DIR/reserved-ports"
+    }
+
+    release_ports() {
+      local port
+      [[ -f "$RUN_DIR/reserved-ports" ]] || return 0
+      while read -r port; do
+        if [[ "$(cat "$LOCK_ROOT/$port/owner" 2>/dev/null)" == "$PWD" ]]; then
+          rm -rf "${LOCK_ROOT:?}/$port"
+        fi
+      done <"$RUN_DIR/reserved-ports"
+      rm -f "$RUN_DIR/reserved-ports"
+    }
+
+    # Picks the first port in a range, stepping by STEP, whose every port in the
+    # step is free and reservable.
+    reserve_free_port() {
+      local first=$1 last=$2 step=$3 port offset ok
+      for ((port = first; port <= last; port += step)); do
+        ok=1
+        for ((offset = 0; offset < step; offset++)); do
+          port_is_free $((port + offset)) || ok=0
+        done
+        [[ "$ok" == 1 ]] && reserve_port "$port" && {
+          echo "$port"
+          return 0
+        }
+      done
+      return 1
+    }
+
+    load_target() {
+      [[ -f "$TARGET_ENV" ]] || return 1
+      # shellcheck disable=SC1090
+      source "$TARGET_ENV"
+    }
+
+    # The recorded emulator PID, only while it still runs this worktree's AVD.
+    owned_emulator_pid() {
+      local pid=${ANDROID_EMULATOR_PID:-}
+      is_alive "$pid" && grep -qs -- "$AVD_HOME" "/proc/$pid/environ" && echo "$pid"
+    }
+
+    # Stops what this worktree owns and forgets the target. Safe to repeat.
+    stop_target() {
+      local pid
+      if load_target && [[ "$ANDROID_TARGET_KIND" == emulator ]]; then
+        pid=$(owned_emulator_pid || true)
+        if [[ -n "$pid" ]]; then
+          adb -s "$ANDROID_SERIAL" emu kill >/dev/null 2>&1 || true
+          for _ in $(seq 20); do is_alive "$pid" || break; sleep 1; done
+          is_alive "$pid" && kill "$pid" 2>/dev/null || true
+          echo "stopped emulator $ANDROID_SERIAL (pid $pid)"
+        fi
+      elif load_target; then
+        echo "released device $ANDROID_SERIAL; it keeps running and keeps its data"
+      fi
+      release_ports
+      rm -f "$TARGET_ENV"
+    }
+
+    write_target() {
+      # Exported and shell-quoted, so `source target.env` hands them to adb and Metro.
+      {
+        printf 'export ANDROID_SERIAL=%q\n' "$1"
+        printf 'export ANDROID_TARGET_KIND=%q\n' "$2"
+        printf 'export ANDROID_EMULATOR_PORT=%q\n' "$3"
+        printf 'export ANDROID_EMULATOR_PID=%q\n' "$4"
+        printf 'export RCT_METRO_PORT=%q\n' "$5"
+        printf 'export ANDROID_AVD_HOME=%q\n' "$AVD_HOME"
+        printf 'export ANDROID_TARGET_DIR=%q\n' "$TARGET_DIR"
+        printf 'export ANDROID_LOG_DIR=%q\n' "$LOG_DIR"
+        printf 'export ANDROID_RUN_DIR=%q\n' "$RUN_DIR"
+      } >"$TARGET_ENV.tmp"
+      mv "$TARGET_ENV.tmp" "$TARGET_ENV"
+    }
+
+    wait_for_boot() {
+      local serial=$1 pid=$2 deadline=$((SECONDS + BOOT_TIMEOUT)) state booted
+      while ((SECONDS < deadline)); do
+        if [[ -n "$pid" ]] && ! is_alive "$pid"; then
+          tail -n 20 "$LOG_DIR/emulator.log" >&2 || true
+          die "the emulator exited during boot" "read $LOG_DIR/emulator.log" "run: just android-doctor"
+        fi
+        state=$(adb_state "$serial")
+        if [[ "$state" == device ]]; then
+          booted=$(adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+          [[ "$booted" == 1 ]] && return 0
+        fi
+        sleep 2
+      done
+      tail -n 20 "$LOG_DIR/emulator.log" >&2 || true
+      die "$serial was not booted after ${BOOT_TIMEOUT}s (last ADB state: $state)" \
+        "read $LOG_DIR/emulator.log" "raise ANDROID_BOOT_TIMEOUT on a slow host"
+    }
+
+    start_device() {
+      local serial=$1 state metro
+      if [[ "$serial" == emulator-* ]]; then
+        die "$serial is an emulator; another worktree may own it" "run: just android-start, to boot this worktree's own"
+      fi
+      state=$(adb_state "$serial")
+      case "$state" in
+      device) ;;
+      unauthorized) die "$serial is unauthorized" "unlock it and accept the USB debugging prompt for this computer, then retry" ;;
+      offline) die "$serial is offline" "reconnect the cable or re-enable USB debugging, then retry" ;;
+      *)
+        die "$serial is not attached" "attached: $(adb devices | tail -n +2 | awk 'NF { printf "%s(%s) ", $1, $2 }')" \
+          "pass one serial from that list: just android-start <serial>"
+        ;;
+      esac
+      metro=$(reserve_free_port 8090 8189 1) || die "no free Metro port in 8090-8189"
+      write_target "$serial" device "" "" "$metro"
+      echo "selected device $serial (metro port $metro); it is not wiped and android-stop leaves it running"
+    }
+
+    start_emulator() {
+      local port metro images image relative package pid
+      if [[ ! -e /dev/kvm ]]; then
+        die "the emulator needs KVM, and /dev/kvm does not exist" \
+          "load the KVM module as root (modprobe kvm_intel or kvm_amd)" "or attach a test device: just android-start <serial>"
+      elif [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+        die "the emulator needs KVM, and $(id -un) cannot open /dev/kvm" \
+          "ask an administrator: sudo usermod -aG $(stat -c %G /dev/kvm) $(id -un), then log in again" \
+          "or attach a test device: just android-start <serial>"
+      fi
+
+      images=("$ANDROID_HOME"/system-images/*/*/x86_64)
+      image=${images[0]}
+      [[ -d "$image" ]] || die "no x86_64 system image in $ANDROID_HOME" "run: just android-doctor"
+      relative=${image#"$ANDROID_HOME/system-images/"}
+      package="system-images;${relative//\//;}"
+      if [[ ! -f "$AVD_HOME/$AVD_NAME.ini" ]]; then
+        echo "creating the AVD in $AVD_HOME from $package"
+        mkdir -p "$AVD_HOME"
+        echo no | ANDROID_AVD_HOME="$AVD_HOME" avdmanager create avd -n "$AVD_NAME" -k "$package" \
+          -p "$AVD_HOME/$AVD_NAME.avd" -d pixel_6 >"$LOG_DIR/avdmanager.log" 2>&1 ||
+          die "could not create the AVD" "read $LOG_DIR/avdmanager.log"
+      fi
+
+      # Even console ports from 5554; ADB takes the odd port above. adb only scans to 5585
+      # by default, so the range stays inside it and ADB finds the emulator on its own.
+      port=$(reserve_free_port 5554 5584 2) || die "no free emulator port pair in 5554-5585"
+      metro=$(reserve_free_port 8090 8189 1) || die "no free Metro port in 8090-8189"
+
+      ANDROID_AVD_HOME="$AVD_HOME" setsid emulator -avd "$AVD_NAME" -port "$port" \
+        -no-window -no-audio -no-boot-anim -no-snapshot-save -gpu swiftshader_indirect \
+        >"$LOG_DIR/emulator.log" 2>&1 </dev/null &
+      pid=$!
+      # Recorded before the wait, so an interrupted boot is stopped by the trap or by the next start.
+      write_target "emulator-$port" emulator "$port" "$pid" "$metro"
+      echo "booting emulator-$port (pid $pid, metro port $metro), up to ${BOOT_TIMEOUT}s; log: $LOG_DIR/emulator.log"
+      wait_for_boot "emulator-$port" "$pid"
+      echo "emulator-$port is booted"
+    }
+
+    clean_up_failed_start() {
+      local exit_status=$?
+      trap - EXIT INT TERM
+      if [[ $exit_status != 0 ]]; then
+        stop_target >/dev/null 2>&1
+      fi
+      exit "$exit_status"
+    }
+
+    case "$ACTION" in
+    start)
+      mkdir -p "$LOG_DIR" "$RUN_DIR"
+      if load_target; then
+        if [[ "$ANDROID_TARGET_KIND" == device || -n "$(owned_emulator_pid || true)" ]]; then
+          die "this worktree already has $ANDROID_SERIAL ($ANDROID_TARGET_KIND)" "run: just android-stop, then start again"
+        fi
+        echo "cleaning up after an interrupted run: emulator pid ${ANDROID_EMULATOR_PID:-?} is gone"
+        stop_target
+      fi
+      # An interrupted or failed start leaves nothing behind. INT and TERM become an exit so
+      # that the EXIT trap is the one place that cleans up.
+      trap clean_up_failed_start EXIT
+      trap 'exit 130' INT TERM
+      if [[ -n "$SERIAL" ]]; then start_device "$SERIAL"; else start_emulator; fi
+      echo "target: $TARGET_ENV"
+      ;;
+    status)
+      load_target || die "this worktree has no target" "run: just android-start [serial]"
+      cat "$TARGET_ENV"
+      state=$(adb_state "$ANDROID_SERIAL")
+      if [[ "$ANDROID_TARGET_KIND" == emulator && -z "$(owned_emulator_pid || true)" ]]; then
+        die "the emulator of $ANDROID_SERIAL is not running" "run: just android-start, which cleans up first"
+      fi
+      [[ "$state" == device ]] || die "$ANDROID_SERIAL is $state" "run: just android-doctor"
+      booted=$(adb -s "$ANDROID_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+      [[ "$booted" == 1 ]] || die "$ANDROID_SERIAL is attached but not booted"
+      echo "ready: $ANDROID_SERIAL"
+      ;;
+    stop)
+      if [[ ! -f "$TARGET_ENV" ]]; then
+        release_ports
+        echo "this worktree has no target"
+        exit 0
+      fi
+      stop_target
+      ;;
+    *) die "unknown action $ACTION" ;;
+    esac
+
+
 ## Commits
 
 GITLINT_CONFIG := ".github/gitlint"

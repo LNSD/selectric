@@ -90,3 +90,6 @@ Temporary Items
 
 # Python bytecode from the gitlint rules
 __pycache__/
+
+# Android target state, per worktree (just android-start)
+/.android-target/
