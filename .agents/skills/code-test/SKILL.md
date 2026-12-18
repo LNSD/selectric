@@ -1,6 +1,6 @@
 ---
 name: code-test
-description: Run targeted tests with Vitest or Jest after format, type-check and lint are green. Defaults to the tests of the edited module; escalates to the whole suite only on explicit signals.
+description: Choose the kind of test a change needs before writing one, then run targeted tests with Vitest or Jest after format, type-check and lint are green. Defaults to the tests of the edited module; escalates to the whole suite only on explicit signals.
 allowed-tools: Bash(just test:*) Bash(just test-mobile:*) Bash(just mobile-loop:*)
 ---
 
@@ -14,20 +14,36 @@ filters by test name.
 
 **`/code-format` and `/code-check` must be green first.** If dirty, return to `/code-check` — type and lint errors are faster and cheaper to surface there than through a test run.
 
-## Screen integration
+## Both suites
 
-`just test-mobile` runs the screen tests in `test/mobile/` (see its README); `just test-mobile <file>` runs
-one. For shared tooling, dependency changes and pre-PR sweeps run both `just test` and `just test-mobile`.
-
-## Device journeys
-
-Device behavior is verified on the Android target, not here: use `/android-test`.
+For shared tooling, dependency changes and pre-PR sweeps, run both `just test` and `just test-mobile`.
 
 ## Continuous feedback
 
 During mobile work, run `just mobile-loop` (or `--once` for a single pass). It runs the gates and both suites;
 see `just --list` and `scripts/mobile-loop.ts` for what it runs and reports. Its results come from the test
 renderer only: report device behavior as unverified, or verify it with `/android-test`.
+
+## Choosing the Kind of Test
+
+Before writing a test, pick every row whose **what changed** describes part of the change, and write a test of
+each kind. Technique detail lives in [references/](references/README.md); the table stays the router.
+
+| What changed                                                | Kind of test             | Where                            | Run                       |
+|-------------------------------------------------------------|--------------------------|----------------------------------|---------------------------|
+| Effect logic: a service, layer, error or pure function      | Effect test, `it.effect` | beside the code, or under `test/` | `just test <path>`        |
+| What a screen shows or how it responds                      | Screen integration test  | `test/mobile/`                   | `just test-mobile <file>` |
+| Behaviour only a device can show: launch, native modules, offline | Device journey     | `test/android/`                  | `/android-test`           |
+| Launch time or frame timing                                 | Profile run              | none; a measurement, not a test  | `/android-profile`        |
+
+What each kind proves, and what it cannot:
+
+- **Effect test**: a logic branch, decoding or error mapping is right; it renders nothing and says nothing about a screen.
+- **Screen integration test**: the real routes and providers show and react as expected in a test renderer; it says
+  nothing about the device, native modules or timing.
+- **Device journey**: the installed build behaves on a real Android target; it says nothing about which logic
+  branch ran, and a failure rarely names the cause.
+- **Profile run**: how long launch or a frame takes on one device and build mode; it proves no behaviour.
 
 ## Scope Selection
 
