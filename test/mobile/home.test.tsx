@@ -1,5 +1,5 @@
-import { expect, test } from '@jest/globals';
 import { renderRouter } from 'expo-router/testing-library';
+import { expect, test } from 'vitest';
 
 test('opening the root route displays the Selectrica home screen', async () => {
   const app = await renderRouter('./src/app', { initialUrl: '/' });
