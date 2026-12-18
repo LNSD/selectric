@@ -19,10 +19,17 @@ filters by test name.
 For shared tooling, dependency changes and pre-PR sweeps, run both `just test` and `just test-mobile`
 (the `mobile` Vitest project; see `test/mobile/README.md`).
 
+## Device journeys
+
+Device behavior is verified on the Android target, not here: use `/android-test`, or `/android-loop` for the
+gates, suites and journey in one command.
+
 ## Continuous feedback
 
 During mobile work, run `just mobile-loop` (or `--once` for a single pass). It runs the gates and both suites;
-see `just --list` and `scripts/mobile-loop.ts` for what it runs and reports. Its results come from the test
+see `just --list` and [`scripts/mobile-loop.ts`](scripts/mobile-loop.ts) for what it runs and reports. Both
+loops share their gates and rerun-on-save driver in [`scripts/loop.ts`](scripts/loop.ts); `just android-loop`
+runs [`scripts/android-loop.ts`](scripts/android-loop.ts) (see `/android-loop`). `mobile-loop` results come from the test
 renderer only: report device behavior as unverified, or verify it with `/android-test`.
 
 ## Choosing the Kind of Test

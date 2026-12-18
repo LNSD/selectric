@@ -12,8 +12,9 @@ export default {
     // `vitest related` would run none for mutants in src/app. Remove once routes load through Vite.
     related: false,
   },
-  // Copying the .claude/skills symlink into Stryker's sandbox fails with EISDIR.
-  ignorePatterns: ['.claude', '.agents', 'docs', 'android', '.expo'],
+  // Copying the .claude/skills symlink into Stryker's sandbox fails with EISDIR. .agents stays: the
+  // loop runners the tests start live in its skills' scripts.
+  ignorePatterns: ['.claude', 'docs', 'android', '.expo'],
   // Static mutants (module-level code such as StyleSheet.create) would rerun every test per mutant.
   ignoreStatic: true,
   incremental: true,

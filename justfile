@@ -112,7 +112,7 @@ test-mutation-survivors *FILES:
 # Run the gates and both suites on every save, or once with --once
 [group: 'test']
 mobile-loop *FLAGS:
-    node scripts/mobile-loop.ts {{FLAGS}}
+    node .agents/skills/code-test/scripts/mobile-loop.ts {{FLAGS}}
 
 
 ## Android
@@ -573,6 +573,8 @@ android-test FLOW="home" MODE="release" NETWORK="online":
           elapsedSeconds: Number(env.ELAPSED),
         }, null, 2) + "\n");
       '
+      # On stdout, for callers: android-loop reads the evidence directory from this line.
+      echo "evidence: $run_dir"
       echo "android-test: $outcome in $((SECONDS - started))s; evidence: $run_dir" >&2
       exit "$exit_status"
     }
@@ -638,13 +640,27 @@ android-test FLOW="home" MODE="release" NETWORK="online":
     elif [[ "$maestro_status" != 0 && ! -s "$run_dir/report.xml" ]]; then
       finish infrastructure "Maestro failed without a report; read $run_dir/maestro.log"
     elif [[ "$maestro_status" != 0 ]]; then
-      # The first <failure message="..."> in the JUnit report, with its quotes unescaped.
-      failure_message=$(grep -m 1 -oE '<failure message="[^"]*' "$run_dir/report.xml" | cut -d '"' -f 2 | sed 's/&quot;/"/g')
+      failure_message=$(just _android-failure-message "$run_dir/report.xml")
       finish assertion "$flow_name failed: $failure_message" \
         "see $run_dir/last-screen.png and $run_dir/maestro.log"
     fi
     finish pass
 
+
+# Print the first failure in a JUnit report: its message attribute or, as Maestro 2 writes it, its text
+[private]
+_android-failure-message REPORT:
+    #!/usr/bin/env node
+    const xml = require('fs').readFileSync({{quote(REPORT)}}, 'utf8');
+    // The first <failure> element: its attributes, then its text unless it is self-closing.
+    const failure = /<failure\b([^>]*?)(?:\/>|>([\s\S]*?)<\/failure>)/.exec(xml);
+    if (failure) {
+      const [, attributes, text = ''] = failure;
+      // Maestro 1 puts the message in an attribute; Maestro 2 leaves it out and writes the text.
+      const message = /\bmessage="([^"]*)"/.exec(attributes)?.[1] ?? text;
+      const entities = { quot: '"', apos: "'", lt: '<', gt: '>', amp: '&' };
+      console.log(message.trim().replace(/&(quot|apos|lt|gt|amp);/g, (_, name) => entities[name]));
+    }
 
 # Where android-profile and android-trace keep their reports and traces; local, never in Git
 ANDROID_PROFILE_DIR := ".android-target/profile"
@@ -802,6 +818,11 @@ _android-profile-target MODE CALLER:
     } >"$env_file"
     echo "$env_file"
 
+
+# Run the gates, then the journey on this worktree's target; on every save, or once with --once (Android shell)
+[group: 'android']
+android-loop *FLAGS:
+    node .agents/skills/code-test/scripts/android-loop.ts {{FLAGS}}
 
 # Boot this worktree's headless emulator, or select the physical device SERIAL (Android shell)
 [group: 'android']

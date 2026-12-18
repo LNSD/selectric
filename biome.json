@@ -6,7 +6,15 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.json", "!.agents", "!docs"]
+    "includes": [
+      "**/*.ts",
+      "**/*.tsx",
+      "**/*.js",
+      "**/*.json",
+      "!.agents",
+      "!docs",
+      ".agents/skills/*/scripts/*.ts"
+    ]
   },
   "formatter": {
     "enabled": true,
