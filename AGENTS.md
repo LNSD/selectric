@@ -70,6 +70,27 @@ in its dev shell, as `nix develop -c just <recipe>`, unless your shell already h
 directory under `src/` named after its concern. Tests sit beside the code as `*.test.ts`, or under `test/`.
 Biome formats and lints, `tsc` type-checks, and Vitest runs TypeScript tests. Jest with the Expo preset runs screen integration tests in `test/mobile/` as `*.test.tsx`.
 
+### Tooling
+
+Use the latest stable release of the standard tooling for Expo and React Native development, and get every
+tool through the Nix flake:
+
+- **Nix is the only way a tool enters the project.** Add a tool to `flake.nix`, then use it through the dev
+  shell. Do not install it globally, with `npx`, `pnpm dlx`, Homebrew, `apt`, `curl | sh`, or a version
+  manager (`nvm`, `fnm`, `volta`, `asdf`, `corepack`).
+- **Prefer the standard tool over a niche one.** Use what the Expo and React Native documentation recommends
+  (Expo CLI, EAS CLI, the Android SDK, Maestro) before reaching for an alternative, and add an alternative
+  only with a recorded reason.
+- **Effect is the framework.** Reach for Effect and its `@effect/*` packages (Schema, services and layers,
+  `@effect/vitest`) before adding another library for validation, errors, dependency injection, concurrency
+  or testing. Keep every `effect` and `@effect/*` package on the same, latest stable release.
+- **Use the latest stable version.** When adding or bumping a tool, take its latest stable release from
+  nixpkgs, or update `flake.lock` (`nix flake update`) to get it. Do not pin an older version without a
+  comment in `flake.nix` that says why.
+- **Keep the flake and `package.json` consistent.** Node and pnpm versions come from the flake; JavaScript
+  libraries and Expo SDK packages come from `package.json` and the lockfile, aligned with
+  `npx expo install --check` run inside the dev shell.
+
 `justfile` is the command authority. Every script lives inline in its recipe, as a shebang recipe when it
 needs more than one line; there is no `scripts/` directory. Use `just --list` to discover recipes; do not duplicate their
 implementation in documentation.
