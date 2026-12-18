@@ -48,6 +48,9 @@ jobs:
       - name: Tests
         run: nix develop -c just test
 
+      - name: Mobile integration tests
+        run: nix develop -c just test-mobile
+
       - name: Check documents and skills
         run: nix develop -c just check-docs
 

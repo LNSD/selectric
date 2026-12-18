@@ -1,0 +1,4 @@
+# pnpm fails an install on an unreviewed build script. @parcel/watcher (pulled in by Expo)
+# ships prebuilt binaries as optional packages, so its build script is refused.
+allowBuilds:
+  '@parcel/watcher': false

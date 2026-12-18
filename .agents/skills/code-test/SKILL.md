@@ -1,7 +1,7 @@
 ---
 name: code-test
-description: Run targeted tests with Vitest after format, type-check and lint are green. Defaults to the tests of the edited module; escalates to the whole suite only on explicit signals.
-allowed-tools: Bash(just test:*)
+description: Run targeted tests with Vitest or Jest after format, type-check and lint are green. Defaults to the tests of the edited module; escalates to the whole suite only on explicit signals.
+allowed-tools: Bash(just test:*) Bash(just test-mobile:*) Bash(just mobile-loop:*)
 ---
 
 # Code Testing Skill
@@ -13,6 +13,17 @@ filters by test name.
 ## Prerequisite
 
 **`/code-format` and `/code-check` must be green first.** If dirty, return to `/code-check` — type and lint errors are faster and cheaper to surface there than through a test run.
+
+## Screen integration
+
+`just test-mobile` runs the screen tests in `test/mobile/` (see its README); `just test-mobile <file>` runs
+one. For shared tooling, dependency changes and pre-PR sweeps run both `just test` and `just test-mobile`.
+
+## Continuous feedback
+
+During mobile work, run `just mobile-loop` (or `--once` for a single pass). It runs the gates and both suites;
+see `just --list` and `scripts/mobile-loop.ts` for what it runs and reports. Its results come from the test
+renderer only: report device behavior as unverified.
 
 ## Scope Selection
 
@@ -42,14 +53,14 @@ If none fire, the change is internal — the edited module's tests are enough.
 |----------------------------------|---------------------------------------------------------------|
 | `just test src/<module>`         | Default. The tests of one module.                             |
 | `just test <file> -t '<name>'`   | One test, by file and name.                                   |
-| `just test`                      | The whole suite. Reserve for escalations and pre-PR sweeps.   |
+| `just test`                      | The Vitest suite. Reserve for escalations and pre-PR sweeps.   |
 
 ## Anti-patterns
 
 - Running tests before `/code-check` is green.
 - Using `just test` (whole suite) when the change is internal to one module.
 - Reporting a run that matched no test as a pass.
-- Running `vitest` or `pnpm test` directly instead of `just test`.
+- Running `jest`, `vitest` or `pnpm test` directly instead of `just test`.
 - Skipping tests on a behavior change (docs/comments-only is the only acceptable skip).
 
 ## Pre-approved commands

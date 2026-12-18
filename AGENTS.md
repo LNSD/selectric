@@ -68,7 +68,7 @@ One Expo app at the repository root, managed with pnpm. The Nix flake (`flake.ni
 source of the toolchain: node, pnpm, just, uv, gitlint and pre-commit, locally and in CI. Run every command
 in its dev shell, as `nix develop -c just <recipe>`, unless your shell already has it loaded through direnv. Routes live in `src/app/` (expo-router); other code lives in modules, each a top-level
 directory under `src/` named after its concern. Tests sit beside the code as `*.test.ts`, or under `test/`.
-Biome formats and lints, `tsc` type-checks, and Vitest runs the tests.
+Biome formats and lints, `tsc` type-checks, and Vitest runs TypeScript tests. Jest with the Expo preset runs screen integration tests in `test/mobile/` as `*.test.tsx`.
 
 `justfile` is the command authority. Every script lives inline in its recipe, as a shebang recipe when it
 needs more than one line; there is no `scripts/` directory. Use `just --list` to discover recipes; do not duplicate their
