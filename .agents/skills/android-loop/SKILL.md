@@ -1,0 +1,69 @@
+---
+name: android-loop
+description: Run the whole Android check in one command, the gates, both test suites, the target, the build and a Maestro journey, once or on every save, and read its summary. Use to check a change on a device, to replay a result as a reviewer, or to set up the opt-in Android CI job. The single steps are in android-target, android-build, android-test and android-profile
+allowed-tools: Bash(nix develop .#android -c just android-loop*)
+---
+
+# Android Loop
+
+## Run the loop
+
+The runner is `scripts/android-loop.ts` in the code-test skill, beside `mobile-loop` and the driver both share.
+
+`android-loop` composes the steps of `/android-target`, `/android-build` and `/android-test` into one command,
+for a person editing or an agent checking a fix:
+
+```bash
+nix develop .#android -c just android-loop --once                       # one bounded pass, then exit
+nix develop .#android -c just android-loop                              # again on every save; Ctrl-C stops
+nix develop .#android -c just android-loop --once --serial <serial>     # on a physical test device
+nix develop .#android -c just android-loop --once --flow home --profile # also time cold launches
+```
+
+A pass runs the gates and both test suites (as `mobile-loop` does), then acquires this worktree's target,
+builds the APK or reuses it when its record names this exact source, and runs the journey with
+`android-test`, which installs and launches it. A step runs only when every step before it passed; nothing is
+retried beyond `android-test`'s single reconnect. A save during a pass stops it at its next step as
+`superseded` and starts a new one, on the same target. A target that is already selected and ready is reused
+and left as it was; an emulator the loop booted is stopped when it exits, unless `--keep-target`. A requested
+`--serial` that is not attached fails the pass: the native run is never skipped as if it passed.
+`--mode debug` builds the debug APK, which needs Metro (`/android-build`).
+
+## Read the summary
+
+Each pass writes a summary to `.android-target/loop/` as `<time>-<revision>.json`, and copies it to
+`latest.json`: the status (`passed`, `failed`, `superseded` or `interrupted`), the revision, whether the tree
+was dirty, the source fingerprint, the journey, the build mode, the target and whether the loop owns it (absent when no target was acquired), every
+step with its outcome (`passed`, `failed`, `reused` or `timeout`), duration and exit code, the first failure,
+the checks it did not run and why, and the paths of the APK and its build record (only when this pass built or
+reused them), the journey's evidence directory and, with `--profile`, the launch report. The loop exits with
+the first failing step's status: the `/android-test` table for the journey, 3 when no target could be
+acquired, 130 on Ctrl-C. An `interrupted` pass, or one left `running` by Ctrl-C, is no result: a step that
+failed with it was stopped by the signal. The gates, the build and the profile are bounded at 10, 30 and 10
+minutes.
+
+`test/android-loop.test.ts` checks these decisions with a stub `just`, without a device. The stub stands in
+for the recipes, so a recipe that stops printing `evidence:` or `report:` is caught on a device run only.
+
+## Report and replay a result
+
+Builder and Verifier use the same command. Report the summary's `status`, `revision`, `target` and failing
+step; a pass that failed at `android-target` says nothing about the app. Read the journey's evidence
+directory before quoting it: it stays local.
+
+To replay a result, check out its revision in another worktree and run `android-loop --once` there; each
+worktree has its own emulator, ports and summaries, so two can run at once. Without a device, SDK or KVM,
+`mobile-loop` stays the fast loop.
+
+## Android loop in CI
+
+The `ci` workflow runs on every pull request with no Android SDK or device: the gates, both test suites and
+the bundle; the `docs` workflow checks the documents. The `android` workflow runs `android-loop --once` and is
+opt-in: a maintainer starts it from the Actions tab (`workflow_dispatch`), and it never runs on a pull request, so code from a fork never
+reaches the host. It needs a self-hosted runner labelled `self-hosted, linux, x64, kvm`, on a host the
+maintainer trusts with the repository's code, with Nix, `/dev/kvm` access for the runner's user and 20 GB
+free. The job is limited to 60 minutes; the loop stops its emulator, and a last step runs `android-stop` also
+when the job fails or is cancelled. It keeps only the loop and journey summaries, as an artifact for 14 days:
+logcat, screenshots and Maestro output stay on the runner, under `.android-target/` in its work directory.
+Without such a runner, `nix develop .#android -c just android-loop --once` on a machine with KVM is the same
+check.

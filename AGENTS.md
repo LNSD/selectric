@@ -71,6 +71,8 @@ directory under `src/` named after its concern. Tests sit beside the code as `*.
 Biome formats and lints, `tsc` type-checks, and Vitest runs every test from one `vitest.config.ts`: the `logic`
 project runs the TypeScript tests, and the `mobile` project runs the screen integration tests in `test/mobile/`
 as `*.test.tsx` with `vitest-native`. Tests import from `vitest`, never call `jest.*`.
+Maestro runs device journeys in `test/android/`. `/android-loop` is the one
+command for checking a change on an Android target, for Builder and Verifier alike.
 
 ### Tooling
 
@@ -94,7 +96,8 @@ tool through the Nix flake:
   `npx expo install --check` run inside the dev shell.
 
 `justfile` is the command authority. Every script lives inline in its recipe, as a shebang recipe when it
-needs more than one line; there is no `scripts/` directory. Use `just --list` to discover recipes; do not duplicate their
+needs more than one line, or, when it belongs to a skill, in that skill's `scripts/` directory; there is no
+top-level `scripts/` directory. Use `just --list` to discover recipes; do not duplicate their
 implementation in documentation.
 
 ## Authority Order
@@ -146,6 +149,7 @@ Use the relevant skill before running covered operations:
 | Build and install the Android app, edit with Metro | `/android-build` |
 | Run a journey on the Android target | `/android-test` |
 | Time or trace the Android cold launch | `/android-profile` |
+| Check a change on Android in one command, or replay a result | `/android-loop` |
 | Commit message help | `/commit` |
 
 Only run direct `pnpm`, `just`, or tool-specific commands when no skill covers the operation, or when the skill explicitly instructs you to run that command.

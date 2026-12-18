@@ -49,7 +49,8 @@ keep their state in `~/.gradle` and `~/.android`.
 
 The commands that diagnose the toolchain, start a target, build, install, run journeys and time launches are
 agent skills in `.agents/skills/`, which a person can read as well: `android-target`, `android-build`,
-`android-test` and `android-profile`. Start with the `android-target` skill.
+`android-test`, `android-profile`, and `android-loop`, which runs them all in one command. Start with the
+`android-target` skill.
 
 ## Contributing
 
