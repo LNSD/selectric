@@ -110,9 +110,6 @@ Use the relevant skill before running covered operations:
 | Type-check and lint | `/code-check` |
 | Run targeted tests | `/code-test` |
 | Deep review before a PR | `/code-review` |
-| Apply a Writer's patches, or squash and push a part | `/code-integrate` |
-| Rebase a stack of part branches onto a new base | `/code-restack` |
-| Bring open PRs that are behind main up to date | `/code-sync` |
 | Load feature context | `/feat-discovery` |
 | Validate feature implementation | `/feat-validate` |
 | Inspect feature maturity | `/feat-status` |
