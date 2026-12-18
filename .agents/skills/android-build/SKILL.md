@@ -1,0 +1,60 @@
+---
+name: android-build
+description: Build the Android APK of the current source and install it on a device, in release or debug mode, and run the Metro edit cycle on a device. Use when asked to build, install or run the app on Android, when android-install refuses an APK, or when an edit does not show on the device. Needs the Android shell and a target from android-target; device journeys are in android-test
+allowed-tools: Bash(nix develop .#android -c just android-build*) Bash(nix develop .#android -c just android-install*) Bash(nix develop .#android -c adb -s * reverse tcp:8081 tcp:*) Bash(pnpm exec expo start --port *)
+---
+
+# Android Build
+
+Start with `/android-target`: the commands below run in the Android shell, and install needs a ready target.
+
+The app's Android ID is `io.github.lnsd.selectrica.dev`, set in `app.json`. The native project in `android/` is
+generated from `app.json` by `expo prebuild` on every build and is not in Git, nor is the debug key that signs the
+APK. Never edit `android/`: change `app.json` or a config plugin and rebuild.
+
+## Build and install
+
+```bash
+nix develop .#android -c just android-build                 # release mode
+nix develop .#android -c just android-install <serial>      # ANDROID_SERIAL in .android-target/target.env
+```
+
+`android-build` leaves `dist/android/selectrica-release.apk`, which carries its JavaScript and cold-launches without
+Metro, and `dist/android/selectrica-release.json`, its build record: the source revision, whether the tree was
+dirty, a fingerprint of the source including uncommitted changes, the build mode, the app ID and the APK's SHA-256
+digest. Use release mode for anything you report as verified.
+
+`android-install` takes the target's serial and has no default. It installs over the existing app, keeping its
+data, then cold-launches the app and fails if it is not running a few seconds later.
+
+## When install refuses
+
+It leaves the device as it was and refuses when:
+
+- the serial is not one ready device: check `/android-target` status;
+- the APK does not match its build record, or the record's fingerprint is not the current source's: an APK built
+  before an edit is never installed as if it held it. Rebuild, then install again.
+
+It never uninstalls or clears data, so an app signed with another key is refused by the device: report it and ask
+before removing that app by hand.
+
+## Edit with Metro
+
+For an interactive edit cycle, build and install the debug mode, which loads its JavaScript from Metro:
+
+```bash
+nix develop .#android -c just android-build debug
+nix develop .#android -c just android-install <serial> debug
+nix develop .#android -c adb -s <serial> reverse tcp:8081 tcp:<port>   # device localhost:8081 -> this worktree's Metro
+pnpm exec expo start --port <port>
+```
+
+Take `<serial>` and `<port>` from `ANDROID_SERIAL` and `RCT_METRO_PORT` in `.android-target/target.env`. Run `adb`
+through the Android shell: another `adb` on the host can restart the shared ADB server. The `adb reverse` line ties
+the device to one worktree: each worktree runs Metro on its own port. An edit under `src/` reloads through Metro
+with no rebuild. A change to `app.json`, a config plugin, or a dependency with native code changes the native
+project and needs `android-build` and `android-install` again.
+
+## Next steps
+
+Verify device behavior with `/android-test`; time launches with `/android-profile`.
