@@ -28,7 +28,9 @@ valid issues cannot produce.
 
 Exercise the real subject. Give it a typed substitute for the collaborator that would
 otherwise need a server or device. Supply an Effect service through a `Layer` so a
-change to the service contract reaches the test at type-check time.
+change to the service contract reaches the test at type-check time. Replace a module
+with `vi.mock` only when it is not a service. A mocked service escapes the type check
+that the layer provides.
 
 Choose the substitute according to what must still run. To check a screen's response to
 a failed refresh, supply a service that fails. To check how that service interprets an
@@ -64,6 +66,52 @@ describe('canStartRun', () => {
 });
 ```
 
+## Answer an HTTP call with a prepared response
+
+Build that HTTP client with `HttpClient.make`, answering each request with a prepared
+web `Response`. Cover a successful response, an error status and a body
+that fails to decode. Each one reaches the user differently: as data, as a server
+failure or as a payload the app cannot read.
+
+```ts
+// ✅ Good — the stub answers with a 503; only the status is promised, so match those fields.
+import { describe, expect, it } from '@effect/vitest';
+import { Effect, Layer, Schema } from 'effect';
+import { HttpClient, HttpClientResponse } from 'effect/http';
+
+const Run = Schema.Struct({ id: Schema.String, state: Schema.String });
+
+const fetchRun = (id: string) =>
+  Effect.gen(function* () {
+    const client = (yield* HttpClient.HttpClient).pipe(HttpClient.filterStatusOk);
+    const response = yield* client.get(`https://server.test/runs/${id}`);
+    return yield* HttpClientResponse.schemaBodyJson(Run)(response);
+  });
+
+const answering = (response: () => Response) =>
+  Layer.succeed(
+    HttpClient.HttpClient,
+    HttpClient.make((request) => Effect.succeed(HttpClientResponse.fromWeb(request, response()))),
+  );
+
+describe('fetchRun', () => {
+  it.effect('fails with the status when the server is unavailable', () =>
+    Effect.gen(function* () {
+      //* Given
+      const server = answering(() => new Response(null, { status: 503 }));
+
+      //* When
+      const result = yield* Effect.result(fetchRun('r-7').pipe(Effect.provide(server)));
+
+      //* Then
+      expect(result).toMatchObject({
+        failure: { reason: { _tag: 'StatusCodeError', response: { status: 503 } } },
+      });
+    }),
+  );
+});
+```
+
 ## Distinguish a rendered screen from an installed app
 
 Put screen integration tests in `test/mobile/` as `*.test.tsx` for the `mobile` Vitest
@@ -81,6 +129,8 @@ when the phone loses its connection.
 - [ ] The file location and suffix select the intended test environment.
 - [ ] Examples cover concrete cases and generated inputs exercise a stated invariant.
 - [ ] The subject runs for real, and the substitute leaves the behavior under test intact.
+- [ ] A service is replaced with a `Layer`; `vi.mock` replaces only a module that is not a service.
+- [ ] An HTTP client stub answers with a prepared `Response`, with cases for success, an error status and a body that fails to decode.
 - [ ] Screen tests exercise visible behavior and device claims have device coverage.
 
 ## References

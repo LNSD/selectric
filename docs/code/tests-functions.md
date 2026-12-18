@@ -35,6 +35,10 @@ with blank lines. Omit `//* Given` when the action needs no setup.
 - **Then** checks the promised outcome. Several assertions can describe the same outcome.
   Split independent actions and outcomes into separate cases.
 
+An Effect test imports `describe`, `it` and `expect` from `@effect/vitest`, which adds
+`it.effect`, `it.layer` and `it.live` to Vitest's. A case that runs an effect returns its
+body as an `Effect`, written with `Effect.gen`, and `yield*` what it needs.
+
 ```ts
 // ✅ Good — the title names the tie and the assertion shows which issue comes first.
 import { describe, expect, it } from 'vitest';
@@ -87,6 +91,7 @@ and the availability of a live Multica server.
 ## Checklist
 
 - [ ] The full title identifies the subject, expected outcome and distinguishing condition.
+- [ ] An Effect test imports from `@effect/vitest`, and a case that runs an effect returns it.
 - [ ] Given, When and Then appear in order, with no empty phase.
 - [ ] One action produces the result, and every assertion checks the behavior in the title.
 - [ ] Each scenario runs independently, with fresh mutable state and cleanup on failure.
