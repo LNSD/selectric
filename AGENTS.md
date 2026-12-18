@@ -70,7 +70,8 @@ in its dev shell, as `nix develop -c just <recipe>`, unless your shell already h
 directory under `src/` named after its concern. Tests sit beside the code as `*.test.ts`, or under `test/`.
 Biome formats and lints, `tsc` type-checks, and Vitest runs the tests.
 
-`justfile` is the command authority. Use `just --list` to discover recipes; do not duplicate their
+`justfile` is the command authority. Every script lives inline in its recipe, as a shebang recipe when it
+needs more than one line; there is no `scripts/` directory. Use `just --list` to discover recipes; do not duplicate their
 implementation in documentation.
 
 ## Authority Order

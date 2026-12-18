@@ -33,6 +33,31 @@ just test      # run the tests
 pnpm start     # start the Expo dev server
 ```
 
+### Android
+
+Building or running the Android app takes a second, opt-in shell, on Linux x86_64 only:
+`nix develop .#android`. It adds JDK 17, the Android SDK (platform, build tools, NDK, CMake, emulator and an
+x86_64 system image, at the versions the checked-in React Native asks for) and the
+[Maestro](https://maestro.dev) CLI. No host Java, SDK or Android Studio is needed, and the default shell
+fetches none of it.
+
+The Android SDK is unfree software under the
+[Android Software Development Kit License Agreement](https://developer.android.com/studio/terms). Entering
+the Android shell accepts that agreement on your behalf, through `android_sdk.accept_license` in `flake.nix`;
+do not enter it if you do not accept it. The SDK stays read-only in the Nix store; Gradle, ADB and the emulator
+keep their state in `~/.gradle` and `~/.android`.
+
+Before the first build, and whenever something fails, run:
+
+```bash
+nix develop .#android -c just android-doctor
+```
+
+It prints the resolved tools, versions, SDK paths and Java home, checks them against the checked-in React
+Native, and diagnoses KVM access, hardware virtualization, disk space and ADB authorization, each with a
+remedy. It changes nothing on the host. A missing emulator or device is reported, not failed: a build needs
+neither, and a physical device needs no KVM.
+
 ## Contributing
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Pull requests opened by autonomous
