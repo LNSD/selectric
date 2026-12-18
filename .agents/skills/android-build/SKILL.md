@@ -1,6 +1,5 @@
 ---
 name: android-build
-description: Build the Android APK of the current source and install it on a device, in release or debug mode, and run the Metro edit cycle on a device. Use when asked to build, install or run the app on Android, when android-install refuses an APK, or when an edit does not show on the device. Needs the Android shell and a target from android-target; device journeys are in android-test
 allowed-tools: Bash(nix develop .#android -c just android-build*) Bash(nix develop .#android -c just android-install*) Bash(nix develop .#android -c adb -s * reverse tcp:8081 tcp:*) Bash(pnpm exec expo start --port *)
 ---
 
