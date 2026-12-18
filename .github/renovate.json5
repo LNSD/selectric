@@ -19,9 +19,13 @@
   },
   enabledManagers: [
     'npm',
-    'nodenv',
+    'nix',
     'github-actions',
   ],
+  nix: {
+    // Off by default in Renovate. Its lockFileMaintenance above refreshes flake.lock.
+    enabled: true,
+  },
   packageRules: [
     {
       // The Expo SDK pins the versions of react, react-native and the expo-* packages;
