@@ -1,3 +1,4 @@
+import { faker } from '@faker-js/faker/locale/en';
 import { screen, userEvent } from '@testing-library/react-native';
 import { Effect, Layer } from 'effect';
 import type { ReactNode } from 'react';
@@ -16,6 +17,9 @@ const withInbox =
     <InboxProvider layer={inboxWith(unread)}>{children}</InboxProvider>
   );
 
+const unreadKeys = (count: number) =>
+  faker.helpers.multiple(() => `SEL-${faker.number.int({ min: 1, max: 9999 })}`, { count });
+
 const renderInbox = (unread: ReadonlyArray<string>) =>
   renderApp({
     initialUrl: '/fixtures/inbox',
@@ -25,12 +29,12 @@ const renderInbox = (unread: ReadonlyArray<string>) =>
 
 describe('a screen with a stubbed service', () => {
   test('shows the unread count from the stub layer', async () => {
-    await renderInbox(['SEL-1', 'SEL-2']);
+    await renderInbox(unreadKeys(2));
     expect(await screen.findByText('2 unread')).toBeOnTheScreen();
   });
 
   test('marking all read clears the count and disables the control', async () => {
-    await renderInbox(['SEL-1', 'SEL-2']);
+    await renderInbox(unreadKeys(2));
     expect(await screen.findByText('2 unread')).toBeOnTheScreen();
     const markAllRead = screen.getByRole('button', { name: 'Mark all read' });
     expect(markAllRead).toBeEnabled();

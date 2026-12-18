@@ -1,8 +1,17 @@
 import { describe, expect, it } from '@effect/vitest';
+import { faker } from '@faker-js/faker/locale/en';
 import { Effect, Layer, Schema } from 'effect';
 import { HttpClient, HttpClientResponse } from 'effect/http';
 
 const Issue = Schema.Struct({ key: Schema.String, title: Schema.String });
+type Issue = typeof Issue.Type;
+
+// One valid issue; a test overrides the fields it asserts on or branches on.
+const anIssue = (over: Partial<Issue> = {}): Issue => ({
+  key: `SEL-${faker.number.int({ min: 1, max: 9999 })}`,
+  title: faker.lorem.sentence(),
+  ...over,
+});
 
 const getIssue = (key: string) =>
   Effect.gen(function* () {
@@ -21,16 +30,17 @@ const respondWith = (response: () => Response) =>
 describe('an HTTP call', () => {
   it.effect('decodes a successful response', () =>
     Effect.gen(function* () {
-      const issue = yield* getIssue('SEL-1').pipe(
-        Effect.provide(respondWith(() => Response.json({ key: 'SEL-1', title: 'First' }))),
+      const issue = anIssue();
+      const decoded = yield* getIssue(issue.key).pipe(
+        Effect.provide(respondWith(() => Response.json(Schema.encodeSync(Issue)(issue)))),
       );
-      expect(issue).toEqual({ key: 'SEL-1', title: 'First' });
+      expect(decoded).toEqual(issue);
     }),
   );
 
   it.effect('fails with the status on an error response', () =>
     Effect.gen(function* () {
-      const error = yield* getIssue('SEL-1').pipe(
+      const error = yield* getIssue(anIssue().key).pipe(
         Effect.provide(respondWith(() => new Response(null, { status: 404 }))),
         Effect.flip,
       );
@@ -43,8 +53,9 @@ describe('an HTTP call', () => {
 
   it.effect('fails to decode a body of the wrong shape', () =>
     Effect.gen(function* () {
-      const error = yield* getIssue('SEL-1').pipe(
-        Effect.provide(respondWith(() => Response.json({ key: 'SEL-1' }))),
+      const { title: _missing, ...withoutTitle } = Schema.encodeSync(Issue)(anIssue());
+      const error = yield* getIssue(withoutTitle.key).pipe(
+        Effect.provide(respondWith(() => Response.json(withoutTitle))),
         Effect.flip,
       );
       expect(error._tag).toBe('SchemaError');
