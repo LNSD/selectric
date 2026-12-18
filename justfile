@@ -63,7 +63,7 @@ export *EXTRA_FLAGS:
 # Run every generator whose output is committed. None yet: add each new generator here.
 [group: 'check']
 gen:
-    @echo "gen: no generator to run"
+    echo generated > generated.txt
 
 # Fail when the generated code is not committed or not current (install, gen, git status)
 [group: 'check']
