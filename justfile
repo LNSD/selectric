@@ -1164,6 +1164,42 @@ check-commit-msg RANGE="origin/main..HEAD" *EXTRA_FLAGS:
     gitlint --config {{GITLINT_CONFIG}} --commits {{RANGE}} {{EXTRA_FLAGS}}
 
 
+# Check that a range is exactly one commit and that it is not a merge commit
+[group: 'commits']
+[script('bash')]
+[positional-arguments]
+check-commit-structure RANGE="origin/main..HEAD":
+    set -euo pipefail
+    # CONTRIBUTING.md, "One Commit per Pull Request".
+    range=$1
+    count=$(git rev-list --count "$range")
+    if [[ "$count" -ne 1 ]]; then
+      echo "check-commit-structure: $range holds $count commits; a pull request holds exactly one commit (squash it)" >&2
+      exit 1
+    fi
+    if [[ -n "$(git rev-list --merges "$range")" ]]; then
+      echo "check-commit-structure: $range is a merge commit; rebase instead of merging" >&2
+      exit 1
+    fi
+    echo "✅ $range is one commit"
+
+# Check that a pull request title equals the title of the commit REV
+[group: 'commits']
+[script('bash')]
+[positional-arguments]
+check-pr-title TITLE REV="HEAD":
+    set -euo pipefail
+    # CONTRIBUTING.md, "Mirror the commit in the pull request". The title is read as an argument,
+    # never interpolated into the script, so a title holding quotes or `$(...)` is only text.
+    title=$1 rev=$2
+    subject=$(git log -1 --format=%s "$rev")
+    if [[ "$title" != "$subject" ]]; then
+      printf 'check-pr-title: the pull request title differs from the commit title\n  pull request: %s\n  commit:       %s\n' "$title" "$subject" >&2
+      exit 1
+    fi
+    echo "✅ the pull request title is the commit title"
+
+
 ## Misc
 
 PRECOMMIT_CONFIG := ".github/pre-commit-config.yaml"
