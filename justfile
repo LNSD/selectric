@@ -76,8 +76,15 @@ check-docs *EXTRA_FLAGS:
 
 # Run the TypeScript and Effect tests (vitest, logic project)
 [group: 'test']
+[script('bash')]
+[positional-arguments]
 test *EXTRA_FLAGS:
-    pnpm exec vitest run --project logic {{EXTRA_FLAGS}}
+    set -euo pipefail
+    mkdir -p .expo
+    pnpm exec vitest run --project logic --reporter=default --reporter=json \
+      --outputFile.json=.expo/test-results.json "$@"
+    # A filter can skip every test and still exit 0; a run that executed no test is not a pass.
+    node -e 'const r = require("./.expo/test-results.json"); if (r.numPassedTests + r.numFailedTests === 0) { console.error("test: no test ran"); process.exit(1); }'
 
 # Render the real Expo Router screens in the React Native test renderer (vitest, mobile project)
 [group: 'test']
