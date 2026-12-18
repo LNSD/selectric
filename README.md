@@ -136,6 +136,51 @@ into the same directory; open it in [ui.perfetto.dev](https://ui.perfetto.dev). 
 are kept, and an interrupted trace is stopped and deleted on the device. The home screen has no interaction
 yet, so there is no frame-timing workload.
 
+#### Run a journey on the device
+
+A journey is a [Maestro](https://maestro.dev) flow in `test/android/`. It drives the installed app as a user
+would and asserts what is on the screen. `home` cold-launches the app and checks that the `selectrica` title
+is visible; journeys are added as screens gain controls. They keep the app's data: no step clears it.
+
+```bash
+nix develop .#android -c just android-start                       # or: just android-start <serial>
+nix develop .#android -c just android-build
+nix develop .#android -c just android-test                        # the home journey, release build
+nix develop .#android -c just android-test home release offline   # the same with no network (emulator only)
+```
+
+`android-test` runs on the target `android-start` selected and on nothing else. Before it runs the journey it
+installs the build of the current source and reads the APK back from the device to check that it holds that
+exact build. `NETWORK=offline` turns off Wi-Fi and mobile data on this worktree's emulator and turns them back
+on afterwards; it refuses a physical device. `ANDROID_TEST_TIMEOUT` (seconds, default 300) bounds the journey.
+
+Each run leaves its evidence in a new directory under `.android-target/run/tests/`, whatever the outcome:
+`summary.json` (journey, outcome, target, build revision, fingerprint and digest, start time and elapsed
+seconds), Maestro's JUnit report, log and screenshots, `last-screen.png` (the screen as the run left it, also
+when the journey stopped early) and `logcat.txt` (at most 500 of the app's own log lines since the run began,
+with credential-like values masked). The directory stays on this machine and out of Git; remove old runs with
+`rm -rf .android-target/run/tests`. Do not attach it to an issue or pull request without reading it first.
+
+The exit status names what went wrong, so a broken setup never reads as a failing app, nor as a pass:
+
+| Status | Outcome | Meaning |
+|---|---|---|
+| 0 | `pass` | The journey passed on the build of this source |
+| 1 | `assertion` | The app ran, but the screen was not what the journey expects |
+| 2 | `usage` | No such journey, or a bad argument |
+| 3 | `no-target` | No target selected, or it is absent, unauthorized or offline, also when it goes away mid-journey |
+| 4 | `stale-build` | No build, a build of other source, or a different APK on the device |
+| 5 | `crash` | The app crashed or exited during the journey |
+| 6 | `timeout` | The journey did not finish in time |
+| 7 | `missing-tool` | Not in the Android shell, or a tool is missing |
+| 8 | `infrastructure` | Install, ADB or Maestro failed |
+
+Only Maestro failing to reach the device is retried, once. An assertion, a crash or a timeout is never
+retried.
+
+To repeat a run independently, for example as a reviewer, check out the same revision in a separate worktree
+and run the four commands above there. Compare the `build` and `outcome` in the two `summary.json` files.
+
 ## Contributing
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Pull requests opened by autonomous

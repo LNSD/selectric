@@ -427,6 +427,205 @@ android-install SERIAL MODE="release":
     [[ -n "$pid" ]] || refuse "$app_id exited within 3 s of launch on $serial; see: adb -s $serial logcat -d"
     echo "installed $apk ($(field revision), dirty: $(field dirty)) as $app_id on $serial, running as pid $pid"
 
+# Run the Maestro journey test/android/FLOW.yaml on this worktree's target, with evidence (Android shell)
+[group: 'android']
+[script('bash')]
+android-test FLOW="home" MODE="release" NETWORK="online":
+    set -uo pipefail
+    # Installs the APK android-build made from this source on the target android-start
+    # selected, runs one journey, and leaves its evidence in a new directory under
+    # .android-target/run/tests/: summary.json, the Maestro report and output, the last
+    # screen and the app's own logcat lines. NETWORK=offline runs it with Wi-Fi and mobile
+    # data off, on an emulator only, and turns them back on afterwards.
+    #
+    # The exit status names what failed, so a broken setup never reads as a failing app:
+    #   0 pass, 1 assertion (the app ran but the screen was wrong), 2 usage, 3 no-target,
+    #   4 stale-build, 5 crash, 6 timeout, 7 missing-tool, 8 infrastructure.
+    flow_name={{quote(FLOW)}}
+    mode={{quote(MODE)}}
+    network={{quote(NETWORK)}}
+    flow="test/android/$flow_name.yaml"
+    record="{{ANDROID_ARTIFACT_STEM}}$mode.json"
+    flow_timeout=${ANDROID_TEST_TIMEOUT:-300}
+    export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_DISABLE_UPDATE_CHECK=true
+    started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    started=$SECONDS
+
+    run_dir=""
+    outcome=""
+    serial=""
+    kind=""
+    restore_network=0
+
+    # Records the outcome and exits with its status; the EXIT trap collects the evidence.
+    finish() {
+      local status
+      outcome=$1
+      case "$outcome" in
+      pass) status=0 ;; assertion) status=1 ;; usage) status=2 ;; no-target) status=3 ;;
+      stale-build) status=4 ;; crash) status=5 ;; timeout) status=6 ;; missing-tool) status=7 ;;
+      *) status=8 ;;
+      esac
+      shift
+      for line in "$@"; do printf 'android-test: %s\n' "$line" >&2; done
+      exit "$status"
+    }
+
+    # --- Preconditions, checked before the device is touched ---------------------------------
+
+    [[ -f "$flow" ]] || finish usage "no journey $flow; the journeys are: $(cd test/android && ls -- *.yaml)"
+    [[ "$network" == online || "$network" == offline ]] || finish usage "NETWORK must be online or offline, not '$network'"
+    [[ -n "${ANDROID_HOME:-}" ]] || finish missing-tool "not in the Android shell; run: nix develop .#android -c just android-test"
+    for tool in adb maestro node timeout; do
+      command -v "$tool" >/dev/null || finish missing-tool "$tool is not on PATH; run: just android-doctor"
+    done
+
+    # The target comes from android-start (SEL-10's target.env); this recipe never picks one.
+    [[ -f .android-target/target.env ]] || finish no-target "this worktree has no target" "run: just android-start [serial]"
+    # shellcheck disable=SC1091
+    source .android-target/target.env
+    serial=$ANDROID_SERIAL
+    kind=$ANDROID_TARGET_KIND
+    # The target and build checks below mirror android-install's refusals. android-install exits
+    # 1 for every refusal, so they are repeated here only to name the outcome (no-target or
+    # stale-build) before installing. A change to either rule there must be made here too.
+    state=$(adb devices | awk -v s="$serial" '$1 == s { print $2 }')
+    [[ "$state" == device ]] || finish no-target "$serial is ${state:-absent}, not ready" "run: just android-status"
+    if [[ "$network" == offline && "$kind" != emulator ]]; then
+      finish usage "NETWORK=offline needs this worktree's emulator; it does not change a physical device's network"
+    fi
+
+    apk="{{ANDROID_ARTIFACT_STEM}}$mode.apk"
+    [[ -f "$apk" && -f "$record" ]] || finish stale-build "no $mode build" "run: just android-build $mode"
+    field() { node -p "require('./$record').$1"; }
+    [[ "$(sha256sum "$apk" | cut -d ' ' -f 1)" == "$(field sha256)" ]] ||
+      finish stale-build "$apk does not match its build record" "run: just android-build $mode"
+    [[ "$(field sourceFingerprint)" == "$(just android-source-fingerprint)" ]] ||
+      finish stale-build "the $mode APK was built from $(field revision) (dirty: $(field dirty)), not from this source" \
+        "run: just android-build $mode"
+    app_id=$(field appId)
+
+    # --- Evidence directory, filled on every exit from here on ------------------------------
+
+    mkdir -p "$ANDROID_RUN_DIR/tests"
+    run_dir=$(mktemp -d "$ANDROID_RUN_DIR/tests/$(date -u +%Y%m%dT%H%M%SZ)-$flow_name-XXXX")
+    # The device clock in the form logcat -T accepts; the backslash keeps the space through adb shell.
+    device_start=$(adb -s "$serial" shell date +'%m-%d\ %H:%M:%S.000' | tr -d '\r')
+
+    restore_network_if_changed() {
+      if [[ "$restore_network" == 1 ]]; then
+        adb -s "$serial" shell svc wifi enable >/dev/null 2>&1
+        adb -s "$serial" shell svc data enable >/dev/null 2>&1
+      fi
+    }
+
+    # The only exit handler from here on: undo the network change, then collect the evidence.
+    on_exit() {
+      local exit_status=$? uid
+      trap - EXIT INT TERM
+      [[ -n "$outcome" ]] || outcome=infrastructure
+      restore_network_if_changed
+      # The screen as the run left it, also when Maestro stopped before its own screenshot.
+      adb -s "$serial" exec-out screencap -p >"$run_dir/last-screen.png" 2>/dev/null || rm -f "$run_dir/last-screen.png"
+      # Only the app's own lines since the run began, bounded, with credential-looking values
+      # masked. Other apps' lines and the device's are not collected.
+      uid=$(adb -s "$serial" shell pm list packages -U "$app_id" 2>/dev/null | sed -nE "s/^package:$app_id uid:([0-9]+).*/\1/p" | tr -d '\r')
+      if [[ -n "$uid" ]]; then
+        adb -s "$serial" logcat -d -v threadtime -T "$device_start" --uid "$uid" 2>/dev/null |
+          tail -n 500 |
+          sed -E -e 's/(bearer )[^ ,;"]+/\1<redacted>/Ig' \
+            -e 's/((authorization|token|password|secret|api[_-]?key|cookie)"?[=: ]+)[^ ,;"]+/\1<redacted>/Ig' \
+            >"$run_dir/logcat.txt"
+      fi
+      SUMMARY="$run_dir/summary.json" FLOW="$flow_name" OUTCOME="$outcome" EXIT_STATUS="$exit_status" \
+        SERIAL="$serial" KIND="$kind" NETWORK="$network" MODE="$mode" RECORD="$record" \
+        STARTED_AT="$started_at" ELAPSED="$((SECONDS - started))" node -e '
+        const env = process.env;
+        const build = JSON.parse(require("fs").readFileSync(env.RECORD, "utf8"));
+        require("fs").writeFileSync(env.SUMMARY, JSON.stringify({
+          flow: env.FLOW,
+          outcome: env.OUTCOME,
+          exitStatus: Number(env.EXIT_STATUS),
+          target: { serial: env.SERIAL, kind: env.KIND },
+          network: env.NETWORK,
+          build: { mode: env.MODE, revision: build.revision, dirty: build.dirty,
+            sourceFingerprint: build.sourceFingerprint, appId: build.appId, sha256: build.sha256 },
+          startedAt: env.STARTED_AT,
+          elapsedSeconds: Number(env.ELAPSED),
+        }, null, 2) + "\n");
+      '
+      echo "android-test: $outcome in $((SECONDS - started))s; evidence: $run_dir" >&2
+      exit "$exit_status"
+    }
+    trap on_exit EXIT
+    trap 'finish infrastructure "interrupted"' INT TERM
+
+    # --- Install the build and prove the device holds that exact APK ------------------------
+
+    just android-install "$serial" "$mode" >"$run_dir/install.log" 2>&1 ||
+      finish infrastructure "install failed; read $run_dir/install.log"
+    installed=$(adb -s "$serial" shell pm path "$app_id" | sed -n 's/^package://p' | head -n 1 | tr -d '\r')
+    adb -s "$serial" pull "$installed" "$run_dir/installed.apk" >/dev/null 2>&1 ||
+      finish infrastructure "could not read back the installed APK from $serial"
+    if [[ "$(sha256sum "$run_dir/installed.apk" | cut -d ' ' -f 1)" != "$(field sha256)" ]]; then
+      finish stale-build "the APK on $serial is not the $mode build of this source"
+    fi
+    rm -f "$run_dir/installed.apk"
+
+    if [[ "$network" == offline ]]; then
+      restore_network=1
+      if ! adb -s "$serial" shell svc wifi disable || ! adb -s "$serial" shell svc data disable; then
+        finish infrastructure "could not take $serial offline"
+      fi
+    fi
+
+    # --- Run the journey ----------------------------------------------------------------------
+
+    # Retried once, and only when Maestro could not reach the device: an assertion is never retried.
+    for attempt in 1 2; do
+      timeout "$flow_timeout" maestro --device "$serial" test "$flow" -e APP_ID="$app_id" \
+        --format junit --output "$run_dir/report.xml" --test-output-dir "$run_dir/maestro" \
+        >"$run_dir/maestro.log" 2>&1
+      maestro_status=$?
+      if [[ "$maestro_status" != 0 && "$attempt" == 1 ]] &&
+        grep -Eqi 'not connected|device offline|device not found|failed to connect|connection refused|unavailable' "$run_dir/maestro.log"; then
+        echo "android-test: Maestro could not reach $serial; retrying once" >&2
+        mv "$run_dir/maestro.log" "$run_dir/maestro-attempt-1.log"
+        continue
+      fi
+      break
+    done
+
+    # Order matters: each check explains the failures of the ones below it.
+    # 0. A target that went away explains every failure below, and makes the device checks
+    #    that follow read an empty answer as "the app is not running".
+    # 1. A crash in the crash buffer explains a timeout or a failed assertion, so it comes first.
+    # 2. A timeout leaves no complete report, so it is named before the report is read.
+    # 3. An app that is no longer running explains a failed assertion. A journey that leaves the
+    #    app on purpose (a share sheet, a browser) must end back in it, or this reads as a crash.
+    # 4. A failure with no report means Maestro itself failed, not the app.
+    # 5. Only then is a failure the app's screen being wrong.
+    target_state=$(adb -s "$serial" get-state 2>/dev/null || true)
+    if [[ "$target_state" != device ]]; then
+      finish no-target "$serial went away during $flow_name (${target_state:-absent})" "run: just android-status"
+    fi
+    crashed=$(adb -s "$serial" logcat -d -b crash -T "$device_start" 2>/dev/null | grep -c "Process: $app_id" || true)
+    if [[ "$crashed" != 0 ]]; then
+      finish crash "$app_id crashed during $flow_name; read $run_dir/logcat.txt"
+    elif [[ "$maestro_status" == 124 ]]; then
+      finish timeout "$flow_name did not finish within ${flow_timeout}s (ANDROID_TEST_TIMEOUT); see $run_dir/last-screen.png"
+    elif [[ "$maestro_status" != 0 ]] && [[ -z "$(adb -s "$serial" shell pidof "$app_id" | tr -d '\r')" ]]; then
+      finish crash "$app_id is not running after $flow_name failed; read $run_dir/logcat.txt"
+    elif [[ "$maestro_status" != 0 && ! -s "$run_dir/report.xml" ]]; then
+      finish infrastructure "Maestro failed without a report; read $run_dir/maestro.log"
+    elif [[ "$maestro_status" != 0 ]]; then
+      # The first <failure message="..."> in the JUnit report, with its quotes unescaped.
+      failure_message=$(grep -m 1 -oE '<failure message="[^"]*' "$run_dir/report.xml" | cut -d '"' -f 2 | sed 's/&quot;/"/g')
+      finish assertion "$flow_name failed: $failure_message" \
+        "see $run_dir/last-screen.png and $run_dir/maestro.log"
+    fi
+    finish pass
+
 
 # Where android-profile and android-trace keep their reports and traces; local, never in Git
 ANDROID_PROFILE_DIR := ".android-target/profile"

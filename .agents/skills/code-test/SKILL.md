@@ -19,6 +19,13 @@ filters by test name.
 `just test-mobile` runs the screen tests in `test/mobile/` (see its README); `just test-mobile <file>` runs
 one. For shared tooling, dependency changes and pre-PR sweeps run both `just test` and `just test-mobile`.
 
+## Device journeys
+
+`just android-test [flow] [mode] [network]` runs a Maestro journey from `test/android/` on this worktree's
+Android target, in the Android shell. It needs `just android-start` and `just android-build` first; the
+README's Android section states its outcomes and evidence. Report its exit outcome as named, never a
+`no-target`, `stale-build` or `missing-tool` run as an app result.
+
 ## Continuous feedback
 
 During mobile work, run `just mobile-loop` (or `--once` for a single pass). It runs the gates and both suites;
