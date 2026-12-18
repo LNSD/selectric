@@ -60,6 +60,25 @@ check-deps:
 export *EXTRA_FLAGS:
     pnpm exec expo export --platform all {{EXTRA_FLAGS}}
 
+# Run every generator whose output is committed. None yet: add each new generator here.
+[group: 'check']
+gen:
+    @echo "gen: no generator to run"
+
+# Fail when the generated code is not committed or not current (install, gen, git status)
+[group: 'check']
+[script('bash')]
+check-gen:
+    set -euo pipefail
+    just install
+    just gen
+    if [ -n "$(git status --porcelain)" ]; then
+      echo "check-gen: the generators changed the tree; run 'just gen' and commit the result" >&2
+      git status --porcelain >&2
+      git --no-pager diff >&2
+      exit 1
+    fi
+
 
 ## Docs
 
